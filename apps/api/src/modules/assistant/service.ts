@@ -14,6 +14,8 @@ import { currentDraft, TOOLS, type ToolContext } from './tools.js';
 
 /** The model may call tools this many times in a row before it must answer. */
 const MAX_STEPS = 6;
+/** The whole answer, all steps together, must come within this time. */
+const ANSWER_TIMEOUT_MS = 90_000;
 
 let provider: ChatProvider | undefined = env.GEMINI_API_KEY
   ? new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL)
@@ -71,10 +73,16 @@ export async function chat(
     parameters,
   }));
 
+  const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
   for (let step = 0; step < MAX_STEPS; step++) {
-    const answer = await provider.generate({ system, turns, tools });
+    const started = Date.now();
+    const answer = await provider.generate({ system, turns, tools, signal });
     turns.push(answer);
     const calls = answer.parts.flatMap((p) => ('call' in p ? [p.call] : []));
+    logger.info(
+      { step, ms: Date.now() - started, calls: calls.map((c) => c.name) },
+      'Assistant model call',
+    );
     if (calls.length === 0) {
       const reply = answer.parts
         .flatMap((p) => ('text' in p ? [p.text] : []))

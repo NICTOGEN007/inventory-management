@@ -38,6 +38,8 @@ export interface ChatRequest {
   system: string;
   turns: ChatTurn[];
   tools: ToolSpec[];
+  /** Aborts the call when the whole answer has taken too long. */
+  signal?: AbortSignal;
 }
 
 export interface ChatProvider {
@@ -67,7 +69,7 @@ export class GeminiProvider implements ChatProvider {
     private readonly timeoutMs = 60_000,
   ) {}
 
-  async generate({ system, turns, tools }: ChatRequest): Promise<ChatTurn> {
+  async generate({ system, turns, tools, signal }: ChatRequest): Promise<ChatTurn> {
     const request = {
       systemInstruction: { parts: [{ text: system }] },
       contents: turns.map((t) => ({ role: t.role, parts: t.raw ?? t.parts.map(toGemini) })),
@@ -79,14 +81,14 @@ export class GeminiProvider implements ChatProvider {
     const thinkingConfig = /^gemini-2\./.test(this.model)
       ? { thinkingBudget: 512 }
       : { thinkingLevel: 'low' };
-    let res = await this.post({ ...request, generationConfig: { thinkingConfig } });
+    let res = await this.post({ ...request, generationConfig: { thinkingConfig } }, signal);
     if (res.status === 400) {
       const detail = await res
         .clone()
         .text()
         .catch(() => '');
       // A model that does not know the setting: ask again without it.
-      if (/thinking/i.test(detail)) res = await this.post(request);
+      if (/thinking/i.test(detail)) res = await this.post(request, signal);
     }
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
@@ -127,13 +129,13 @@ export class GeminiProvider implements ChatProvider {
     return { role: 'model', parts, raw };
   }
 
-  private async post(body: unknown): Promise<Response> {
+  private async post(body: unknown, signal?: AbortSignal): Promise<Response> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
     try {
       return await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': this.apiKey },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.any([AbortSignal.timeout(this.timeoutMs), ...(signal ? [signal] : [])]),
         body: JSON.stringify(body),
       });
     } catch (err) {
