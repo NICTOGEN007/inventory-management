@@ -24,7 +24,7 @@ export default tseslint.config(
   },
   {
     // Command-line scripts talk to the user through the console.
-    files: ['apps/api/src/seed/cli.ts'],
+    files: ['apps/api/src/seed/cli.ts', 'apps/api/src/setup/cli.ts'],
     rules: { 'no-console': 'off' },
   },
   {

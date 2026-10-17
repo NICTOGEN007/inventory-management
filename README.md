@@ -5,26 +5,41 @@ GST-compliant invoicing, AI demand forecasting and an AI assistant.
 
 Built with the **MERN** stack in TypeScript: MongoDB, Express, React and Node.js.
 
-> **Status:** Steps 1–9.6 are complete: scaffolding, database and demo data, sign-in with
-> roles, the product catalogue, inventory, purchase orders with deliveries, the point of sale
-> with GST invoices, customer returns with credit notes and customer profiles, the dashboard
-> with sales, product, GST and stock reports (CSV and PDF), and Smart Restock: demand forecasts
-> and restock plans that place purchase orders once the owner confirms, and the Gemini assistant
-> (set `GEMINI_API_KEY` to turn it on). Next: final testing and deployment (step 10). See
-> [docs/PLAN.md](docs/PLAN.md).
+> **Status:** complete (all 10 steps of [the plan](docs/PLAN.md)): catalogue, stock ledger,
+> purchasing, point of sale with GST invoices, returns with credit notes, customers, dashboard and
+> reports, Smart Restock forecasting with owner-confirmed restock plans, and a Gemini assistant.
+> Covered by 360 unit, API and component tests and 10 end-to-end browser tests, run in CI on every
+> push.
 
-## Features (planned)
+## Features
 
-- **Products & inventory**: SKU/barcode, categories, suppliers, HSN codes, reorder levels, and a full
-  stock-movement ledger
-- **Point of Sale**: fast billing with barcode search, discounts, cash/card/UPI
-- **GST invoicing**: CGST + SGST or IGST chosen automatically from the place of supply; printable invoices
-- **Purchases & returns**: purchase orders that add stock, customer returns linked to invoices
-- **Reports**: sales, profit, GST summary, stock valuation, low stock; CSV/PDF export
-- **AI Smart Restock**: demand forecasting, days-until-stockout and reorder suggestions
-- **AI Assistant**: ask questions such as "Which products will run out this week?"
+- **Products & inventory**: SKU/barcode, categories, suppliers, HSN codes, reorder levels, pack
+  sizes, and a stock ledger that explains every change in stock
+- **Point of Sale**: fast billing by barcode or search, discounts, loose quantities, cash/UPI/card
+  or split payments, keyboard shortcuts
+- **GST invoicing**: CGST + SGST or IGST chosen from the place of supply; gap-free invoice numbers per
+  financial year; printable invoice PDF
+- **Purchases & returns**: purchase orders received in one or more deliveries with average costing;
+  returns with exact refunds and GST credit notes
+- **Reports**: sales, profit, GST (with legal set-off and HSN summary) and stock; CSV and PDF export
+- **AI Smart Restock**: Holt-Winters demand forecasts with festival lifts, days until stockout,
+  safety stock and suggested orders with reasons; restock plans that place orders only when the
+  owner confirms
+- **AI Assistant**: ask "Which products will run out this week?" or "Restock under ₹50,000" in
+  plain words (Google Gemini, optional)
 - **Roles**: Admin, Manager and Cashier
-- Light and dark mode, works on mobile
+- Light and dark mode, works on phones
+
+## Screenshots
+
+|                                                                                 |                                                                                      |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| ![Dashboard](docs/images/screens/02-dashboard.png) **Dashboard**                | ![Point of sale](docs/images/screens/03-pos-billing.png) **Point of sale**           |
+| ![Smart Restock](docs/images/screens/09-smart-restock.png) **Smart Restock**    | ![Product forecast](docs/images/screens/10-product-forecast.png) **Demand forecast** |
+| ![Restock plan](docs/images/screens/11-restock-plan.png) **Restock plan**       | ![GST report](docs/images/screens/08-gst-report.png) **GST report**                  |
+| ![Purchase order](docs/images/screens/07-purchase-order.png) **Purchase order** | ![Dark mode](docs/images/screens/13-dashboard-dark.png) **Dark mode**                |
+
+More in [docs/images/screens](docs/images/screens).
 
 ## Tech stack
 
@@ -34,7 +49,8 @@ Built with the **MERN** stack in TypeScript: MongoDB, Express, React and Node.js
 | Backend  | Node.js 22, Express 5, Zod, Pino                                        |
 | Database | MongoDB 8 (replica set, for transactions) with Mongoose                 |
 | Shared   | `@ims/shared`: types, constants, GST and money logic used by both sides |
-| Tooling  | TypeScript (strict), ESLint, Prettier, Vitest, Supertest                |
+| AI       | Holt-Winters forecasting (in `@ims/shared`), Google Gemini (optional)   |
+| Tooling  | TypeScript (strict), ESLint, Prettier, Vitest, Supertest, Playwright    |
 | DevOps   | Docker Compose, GitHub Actions CI                                       |
 
 ## Project structure
@@ -51,6 +67,7 @@ Built with the **MERN** stack in TypeScript: MongoDB, Express, React and Node.js
 │   │   │   ├── modules/     # features: auth, users, … (routes + services)
 │   │   │   ├── routes/      # route definitions
 │   │   │   ├── seed/        # demo data generator
+│   │   │   ├── setup/       # first-run setup for a real shop
 │   │   │   └── utils/       # logger, errors, passwords
 │   │   └── test/
 │   └── web/            # React frontend
@@ -62,7 +79,9 @@ Built with the **MERN** stack in TypeScript: MongoDB, Express, React and Node.js
 │       └── test/
 ├── packages/
 │   └── shared/         # code shared by api and web
-├── docs/               # plan, diagrams, report material
+├── e2e/                # end-to-end browser tests (Playwright)
+├── deploy/             # production overrides: HTTPS with Caddy
+├── docs/               # requirements, diagrams, API, deployment, report
 ├── docker-compose.yml
 └── .github/workflows/  # CI
 ```
@@ -123,12 +142,14 @@ Run from the repository root:
 | ------------------- | ---------------------------------------------- |
 | `npm run dev`       | Start API and web in watch mode                |
 | `npm run build`     | Production build of all packages               |
-| `npm test`          | Run all unit and API tests                     |
+| `npm test`          | Run all unit, API and component tests          |
+| `npm run test:e2e`  | End-to-end tests in a real browser             |
 | `npm run lint`      | Lint all code                                  |
 | `npm run typecheck` | Type-check all packages                        |
 | `npm run format`    | Format all files with Prettier                 |
 | `npm run check`     | Format check + lint + typecheck + test (as CI) |
 | `npm run seed`      | Load demo data (see above)                     |
+| `npm run setup`     | Shop details and first admin for a real shop   |
 
 ### Tests
 
@@ -137,6 +158,10 @@ API tests run against a real, in-memory MongoDB replica set
 transactions are tested for real. The first run downloads a MongoDB binary (about 100 MB, cached
 afterwards). Without internet access, point it at an installed `mongod` instead:
 `MONGOMS_SYSTEM_BINARY=/path/to/mongod npm test`.
+
+End-to-end tests (`npm run test:e2e`) start their own in-memory database with four months of demo
+data, the API and the web app, then drive Chromium through sign-in, billing, returns, purchasing,
+restocking and reports. Install the browser once with `npx playwright install chromium`.
 
 ## Environment variables (API)
 
@@ -169,12 +194,17 @@ afterwards). Without internet access, point it at an installed `mongod` instead:
 | Returns                | `/api/returns` (take back, list, credit note PDF)                        |
 | Customers              | `/api/customers` (add, edit, profile with spend and history)             |
 | Dashboard and reports  | `/api/reports/dashboard`, `sales`, `products`, `gst`, `stock` (CSV, PDF) |
+| Forecasts and restock  | `/api/forecast`, `/api/restock/alerts`, `/api/restock/plans` (confirm)   |
+| AI assistant           | `/api/assistant/status`, `/api/assistant/chat`                           |
 
 Every endpoint, its permission and its fields are listed in [docs/API.md](docs/API.md). Errors
 always have the shape `{ "error": { "code": "...", "message": "..." } }`.
 
 ## Documentation
 
+- [Software requirements specification](docs/SRS.md)
+- [Design diagrams: architecture, use cases, data flow, sequences](docs/DIAGRAMS.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
 - [Project plan & roadmap](docs/PLAN.md)
 - [Database design & ER diagram](docs/DATABASE.md)
 - [Authentication, roles & security](docs/AUTH.md)

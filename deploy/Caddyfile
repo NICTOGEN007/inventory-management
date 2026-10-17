@@ -1,0 +1,6 @@
+# HTTPS for the shop: Caddy gets and renews a free Let's Encrypt certificate for $DOMAIN
+# and passes every request to the web container (which forwards /api to the API).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:80
+}

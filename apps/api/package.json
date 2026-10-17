@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "seed": "tsx src/seed/cli.ts"
+    "seed": "tsx src/seed/cli.ts",
+    "setup": "tsx src/setup/cli.ts"
   },
   "dependencies": {
     "@ims/shared": "^0.1.0",

@@ -17,6 +17,7 @@
     "dev:api": "npm run dev -w @ims/api",
     "dev:web": "npm run dev -w @ims/web",
     "seed": "npm run seed -w @ims/api --",
+    "setup": "npm run setup -w @ims/api --",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
