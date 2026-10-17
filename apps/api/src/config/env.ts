@@ -44,7 +44,8 @@ const envSchema = z.object({
     .trim()
     .transform((v) => v || undefined)
     .optional(),
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
+  /** Google's alias for its current Flash model, so the default keeps working as models retire. */
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-flash-latest'),
 });
 
 /** Used only outside production so the app runs without setup. Never use it for real data. */

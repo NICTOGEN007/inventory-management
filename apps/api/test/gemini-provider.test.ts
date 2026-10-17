@@ -41,12 +41,12 @@ describe('Gemini provider', () => {
       ],
     });
     vi.stubGlobal('fetch', fetch);
-    const turn = await new GeminiProvider('key-1', 'gemini-2.5-flash').generate(request);
+    const turn = await new GeminiProvider('key-1', 'gemini-flash-latest').generate(request);
     expect(turn.parts).toEqual([{ text: 'Sales were ₹100.' }]);
 
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
     );
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('key-1');
     const body = JSON.parse(String(init.body));
@@ -79,7 +79,7 @@ describe('Gemini provider', () => {
     expect(turn.parts).toEqual([{ call: { name: 'get_stock_value', args: {} } }]);
   });
 
-  it('explains a busy model and a bad key', async () => {
+  it('explains a busy model, a bad key and a retired model', async () => {
     vi.stubGlobal('fetch', reply(429, { error: { status: 'RESOURCE_EXHAUSTED' } }));
     await expect(new GeminiProvider('k', 'm').generate(request)).rejects.toMatchObject({
       statusCode: 503,
@@ -91,6 +91,10 @@ describe('Gemini provider', () => {
     );
     await expect(new GeminiProvider('k', 'm').generate(request)).rejects.toMatchObject({
       message: 'The GEMINI_API_KEY is not valid. Check it in the API settings.',
+    });
+    vi.stubGlobal('fetch', reply(404, { error: { status: 'NOT_FOUND' } }));
+    await expect(new GeminiProvider('k', 'gemini-old').generate(request)).rejects.toMatchObject({
+      message: expect.stringContaining('"gemini-old" is not available to this API key'),
     });
     vi.stubGlobal(
       'fetch',

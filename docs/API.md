@@ -380,7 +380,8 @@ restock plan RST/26-27/00001", in one transaction, and writes an audit log entry
 ## AI assistant
 
 Needs `assistant:use` (admin and manager). Off unless `GEMINI_API_KEY` is set (a free Google AI
-Studio key); `GEMINI_MODEL` picks the model (default `gemini-2.5-flash`).
+Studio key); `GEMINI_MODEL` picks the model (default `gemini-flash-latest`, Google's
+alias for its current Flash model).
 
 | Method | Path                | Description                                                |
 | ------ | ------------------- | ---------------------------------------------------------- |

@@ -80,7 +80,7 @@ describe('AI assistant', () => {
   it('asks a question and shows the answer', async () => {
     const calls = mockApi({
       'POST /api/auth/refresh': session(makeUser('manager')),
-      'GET /api/assistant/status': { body: { enabled: true, model: 'gemini-2.5-flash' } },
+      'GET /api/assistant/status': { body: { enabled: true, model: 'gemini-flash-latest' } },
       'POST /api/assistant/chat': {
         body: {
           reply: 'Net sales were **₹2,10,450.00**:\n- 245 bills\n- up 4%',
@@ -118,7 +118,7 @@ describe('AI assistant', () => {
   it('shows a plan the assistant prepared, and only the owner confirms it', async () => {
     const calls = mockApi({
       'POST /api/auth/refresh': session(makeUser('manager')),
-      'GET /api/assistant/status': { body: { enabled: true, model: 'gemini-2.5-flash' } },
+      'GET /api/assistant/status': { body: { enabled: true, model: 'gemini-flash-latest' } },
       'POST /api/assistant/chat': {
         body: {
           reply: 'I prepared RST/26-27/00003. Check it and press Confirm & place orders.',
@@ -166,7 +166,7 @@ describe('AI assistant', () => {
     let attempts = 0;
     mockApi({
       'POST /api/auth/refresh': session(makeUser('manager')),
-      'GET /api/assistant/status': { body: { enabled: true, model: 'gemini-2.5-flash' } },
+      'GET /api/assistant/status': { body: { enabled: true, model: 'gemini-flash-latest' } },
       'POST /api/assistant/chat': () =>
         ++attempts === 1
           ? {

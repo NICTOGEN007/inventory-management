@@ -98,6 +98,13 @@ export class GeminiProvider implements ChatProvider {
           'ASSISTANT_UNAVAILABLE',
         );
       }
+      if (res.status === 404) {
+        throw new AppError(
+          503,
+          `The Gemini model "${this.model}" is not available to this API key. Set GEMINI_MODEL to a current model, for example gemini-flash-latest.`,
+          'ASSISTANT_UNAVAILABLE',
+        );
+      }
       const busy = res.status === 429 || res.status === 503;
       throw new AppError(
         503,
