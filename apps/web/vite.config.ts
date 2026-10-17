@@ -12,7 +12,13 @@ export default defineConfig({
   server: {
     port: 5173,
     // In development the API runs separately; forward /api calls to it.
-    proxy: { '/api': { target: 'http://localhost:4000', changeOrigin: true } },
+    // API_PROXY_TARGET lets the end-to-end tests point it at their own API.
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:4000',
+        changeOrigin: true,
+      },
+    },
   },
   test: {
     environment: 'jsdom',
