@@ -64,30 +64,29 @@ export class GeminiProvider implements ChatProvider {
   constructor(
     private readonly apiKey: string,
     readonly model: string,
-    private readonly timeoutMs = 30_000,
+    private readonly timeoutMs = 60_000,
   ) {}
 
   async generate({ system, turns, tools }: ChatRequest): Promise<ChatTurn> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': this.apiKey },
-        signal: AbortSignal.timeout(this.timeoutMs),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: turns.map((t) => ({ role: t.role, parts: t.raw ?? t.parts.map(toGemini) })),
-          tools: [{ functionDeclarations: tools }],
-          generationConfig: { temperature: 0.2 },
-        }),
-      });
-    } catch {
-      throw new AppError(
-        503,
-        'The AI assistant could not be reached. Try again.',
-        'ASSISTANT_UNAVAILABLE',
-      );
+    const request = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: turns.map((t) => ({ role: t.role, parts: t.raw ?? t.parts.map(toGemini) })),
+      tools: [{ functionDeclarations: tools }],
+    };
+    // Looking up figures needs little reasoning, and long thinking made answers slow. Gemini 2.x
+    // takes a token budget, later models a level. The temperature is left at the model's default:
+    // Google advises against lowering it for Gemini 3 and later.
+    const thinkingConfig = /^gemini-2\./.test(this.model)
+      ? { thinkingBudget: 512 }
+      : { thinkingLevel: 'low' };
+    let res = await this.post({ ...request, generationConfig: { thinkingConfig } });
+    if (res.status === 400) {
+      const detail = await res
+        .clone()
+        .text()
+        .catch(() => '');
+      // A model that does not know the setting: ask again without it.
+      if (/thinking/i.test(detail)) res = await this.post(request);
     }
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
@@ -126,5 +125,26 @@ export class GeminiProvider implements ChatProvider {
           : [],
     );
     return { role: 'model', parts, raw };
+  }
+
+  private async post(body: unknown): Promise<Response> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
+    try {
+      return await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': this.apiKey },
+        signal: AbortSignal.timeout(this.timeoutMs),
+        body: JSON.stringify(body),
+      });
+    } catch (err) {
+      const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
+      throw new AppError(
+        503,
+        timedOut
+          ? 'The AI assistant took too long to answer. Try again, or ask a simpler question.'
+          : 'The AI assistant could not be reached. Check the internet connection and try again.',
+        'ASSISTANT_UNAVAILABLE',
+      );
+    }
   }
 }

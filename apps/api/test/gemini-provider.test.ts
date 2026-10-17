@@ -52,6 +52,7 @@ describe('Gemini provider', () => {
     const body = JSON.parse(String(init.body));
     expect(body.systemInstruction).toEqual({ parts: [{ text: 'Be helpful.' }] });
     expect(body.tools[0].functionDeclarations[0].name).toBe('get_sales_summary');
+    expect(body.generationConfig).toEqual({ thinkingConfig: { thinkingLevel: 'low' } });
     expect(body.contents).toEqual([
       { role: 'user', parts: [{ text: 'How were sales?' }] },
       // The model's own parts go back unchanged, signature included.
@@ -75,8 +76,13 @@ describe('Gemini provider', () => {
         candidates: [{ content: { parts: [{ functionCall: { name: 'get_stock_value' } }] } }],
       }),
     );
-    const turn = await new GeminiProvider('k', 'm').generate(request);
+    const turn = await new GeminiProvider('k', 'gemini-2.5-flash').generate(request);
     expect(turn.parts).toEqual([{ call: { name: 'get_stock_value', args: {} } }]);
+    // Gemini 2.x takes a thinking budget instead of a level.
+    const [, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).generationConfig).toEqual({
+      thinkingConfig: { thinkingBudget: 512 },
+    });
   });
 
   it('explains a busy model, a bad key and a retired model', async () => {
@@ -101,7 +107,34 @@ describe('Gemini provider', () => {
       vi.fn(async () => Promise.reject(new TypeError('network'))),
     );
     await expect(new GeminiProvider('k', 'm').generate(request)).rejects.toMatchObject({
-      message: 'The AI assistant could not be reached. Try again.',
+      message:
+        'The AI assistant could not be reached. Check the internet connection and try again.',
     });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new DOMException('slow', 'TimeoutError'))),
+    );
+    await expect(new GeminiProvider('k', 'm').generate(request)).rejects.toMatchObject({
+      message: 'The AI assistant took too long to answer. Try again, or ask a simpler question.',
+    });
+  });
+
+  it('keeps thinking short, and asks again without the setting if a model rejects it', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'Unknown name "thinkingLevel"' } }), {
+          status: 400,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Hi' }] } }] })),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const turn = await new GeminiProvider('k', 'gemini-flash-latest').generate(request);
+    expect(turn.parts).toEqual([{ text: 'Hi' }]);
+    const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+    expect(bodies[0].generationConfig).toEqual({ thinkingConfig: { thinkingLevel: 'low' } });
+    expect(bodies[1].generationConfig).toBeUndefined();
   });
 });
