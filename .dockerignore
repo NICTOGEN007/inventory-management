@@ -2,7 +2,8 @@
 **/dist
 **/coverage
 **/.env
-**/.env.*
+**/.env*
+!**/.env.example
 .git
 .github
 docs
