@@ -1,0 +1,113 @@
+/* Black clay: swaps the purple for black / graphite. Loaded after clay.css.
+   To get the purple clay back, remove this file's <link> from index.html. */
+:root,
+:root:not([data-theme='light']) {
+  --clay-bg: #121212;
+  --clay-card: #1c1c1e;
+  --clay-dark: rgba(0, 0, 0, 0.75);
+  --clay-light: rgba(255, 255, 255, 0.07);
+  --text: #f2f2f2;
+  --muted: #9a9a9f;
+  --border: rgba(255, 255, 255, 0.1);
+  --primary: #f2f2f2;
+  --grad: linear-gradient(145deg, #3a3a3d, #1a1a1c);
+  --row-hover: rgba(255, 255, 255, 0.06);
+  --clay-raised:
+    10px 10px 22px var(--clay-dark), -8px -8px 18px var(--clay-light),
+    inset -3px -3px 8px rgba(0, 0, 0, 0.35), inset 3px 3px 8px rgba(255, 255, 255, 0.06);
+  --clay-pressed: inset 5px 5px 10px var(--clay-dark), inset -5px -5px 10px var(--clay-light);
+  --clay-button:
+    6px 6px 14px rgba(0, 0, 0, 0.7), -4px -4px 10px rgba(255, 255, 255, 0.06),
+    inset -3px -3px 6px rgba(0, 0, 0, 0.5), inset 3px 3px 6px rgba(255, 255, 255, 0.14);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --clay-bg: #121212;
+    --clay-card: #1c1c1e;
+    --clay-dark: rgba(0, 0, 0, 0.75);
+    --clay-light: rgba(255, 255, 255, 0.07);
+    --text: #f2f2f2;
+    --muted: #9a9a9f;
+    --border: rgba(255, 255, 255, 0.1);
+    --row-hover: rgba(255, 255, 255, 0.06);
+  }
+}
+
+/* Buttons: graphite pills with white text */
+button,
+input[type='submit'],
+a.btn,
+.actions a {
+  background: var(--grad);
+  color: #fff;
+  box-shadow: var(--clay-button);
+}
+button:hover,
+a.btn:hover,
+.actions a:hover {
+  box-shadow:
+    8px 10px 18px rgba(0, 0, 0, 0.75),
+    -4px -4px 10px rgba(255, 255, 255, 0.07),
+    inset -3px -3px 6px rgba(0, 0, 0, 0.5),
+    inset 3px 3px 6px rgba(255, 255, 255, 0.16);
+}
+button.small {
+  box-shadow:
+    4px 4px 9px rgba(0, 0, 0, 0.7),
+    -3px -3px 7px rgba(255, 255, 255, 0.05),
+    inset -2px -2px 4px rgba(0, 0, 0, 0.5),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.12);
+}
+button.secondary,
+.quick button {
+  background: var(--clay-card);
+  color: var(--text);
+  box-shadow: var(--clay-raised);
+}
+button.danger,
+.danger {
+  background: linear-gradient(145deg, #ff6b6b, #c0283f);
+  box-shadow: var(--clay-button);
+}
+button.charge {
+  background: linear-gradient(145deg, #3ddc97, #0e9f6e);
+  box-shadow: var(--clay-button);
+}
+
+/* Menu, chips, tabs, chat */
+#nav p:first-child a.current,
+.chip.active,
+.bubble.me {
+  background: linear-gradient(145deg, #f5f5f5, #cfcfd2);
+  color: #111;
+  box-shadow: var(--clay-button);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+}
+
+/* Colored tiles turn into black/graphite clay */
+.bento > .hero {
+  background: linear-gradient(145deg, #2c2c2f, #0e0e0f);
+  color: #fff;
+}
+.bento > .hero .label,
+.bento > .hero small {
+  color: #b5b5ba;
+}
+.stat.warn,
+.alert-box {
+  background: linear-gradient(145deg, #4a3d12, #2e2508);
+  color: #ffe9b8;
+}
+.stat.bad {
+  background: linear-gradient(145deg, #5a1f2b, #3a1119);
+  color: #ffd5dc;
+}
+.last-bill {
+  background: linear-gradient(145deg, #14503a, #0b3326);
+  color: #c9f3df;
+}

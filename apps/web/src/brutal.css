@@ -1,0 +1,271 @@
+/* =====================================================================
+   NEO-BRUTALISM THEME: thick black borders, hard offset shadows,
+   flat loud colors, chunky bold type. Loaded after clay.css.
+   To go back to clay, remove the brutal.css <link> from index.html.
+   ===================================================================== */
+:root,
+:root:not([data-theme='light']) {
+  --ink: #111;
+  --paper: #fffdf5;
+  --clay-bg: #ffe66d;
+  --clay-card: #fffdf5;
+  --clay-dark: #111;
+  --clay-light: #111;
+  --text: #111;
+  --muted: #444;
+  --border: #111;
+  --primary: #ff5c8a;
+  --grad: #ff5c8a;
+  --radius: 0;
+  --row-hover: #ffe66d;
+  --clay-raised: 6px 6px 0 #111;
+  --clay-pressed: none;
+  --clay-button: 4px 4px 0 #111;
+  --glass-shadow: 6px 6px 0 #111;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --clay-bg: #ffe66d;
+    --clay-card: #fffdf5;
+    --clay-dark: #111;
+    --clay-light: #111;
+    --text: #111;
+    --muted: #444;
+    --border: #111;
+    --row-hover: #ffe66d;
+    --clay-raised: 6px 6px 0 #111;
+    --clay-pressed: none;
+    color-scheme: light;
+  }
+}
+
+body {
+  background: var(--clay-bg);
+  color: var(--ink);
+  font-family: 'Arial Black', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 600;
+}
+h1,
+h2,
+h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-weight: 900;
+}
+
+/* Every panel: flat paper, thick border, hard shadow */
+#nav,
+.stat,
+.alert-box,
+.bill-total,
+.last-bill,
+#filters,
+#pos-add,
+.pos-right,
+.form,
+.bubble,
+.chip,
+fieldset,
+section,
+.card,
+table,
+.auth-shell,
+.auth-inner,
+.lp-bar,
+.lp-hero,
+.lp-card {
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.stat:hover,
+.alert-box:hover,
+.tile {
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.stat:hover,
+.lp-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.bento .tile table,
+section table {
+  border: 0;
+  box-shadow: none;
+}
+#nav {
+  margin: 0;
+  border-width: 0 0 4px;
+  box-shadow: none;
+  background: #fff;
+}
+#nav p:first-child a.current {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 0;
+  box-shadow: none;
+}
+th {
+  background: var(--ink);
+  color: #fff;
+  text-transform: uppercase;
+}
+td,
+th {
+  border-bottom: 2px solid var(--ink);
+}
+
+/* Loud flat color tiles */
+.bento > .hero,
+.lp-hero {
+  background: #6ee7ff;
+  color: var(--ink);
+}
+.bento > .hero .label,
+.bento > .hero small {
+  color: var(--ink);
+}
+.stat.warn,
+.alert-box {
+  background: #ffb347;
+  color: var(--ink);
+}
+.stat.bad {
+  background: #ff6b6b;
+  color: var(--ink);
+}
+.last-bill {
+  background: #7cffb2;
+  color: var(--ink);
+}
+
+/* Buttons: blocky, press into their shadow */
+button,
+input[type='submit'],
+a.btn,
+.actions a {
+  background: var(--primary);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  font-weight: 900;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+button:hover,
+a.btn:hover,
+.actions a:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+button:active,
+a.btn:active,
+.actions a:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--ink);
+}
+button.small {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+button.danger,
+.danger {
+  background: #ff3b3b;
+  color: #fff;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+button.charge {
+  background: #3ddc84;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+button.secondary,
+.quick button {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+button.secondary:active,
+.quick button:active {
+  box-shadow: 0 0 0 var(--ink);
+}
+button:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+/* Inputs: plain white boxes with a hard edge */
+input:not([type='checkbox']):not([type='radio']):not([type='submit']),
+select,
+textarea {
+  background: #fff;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.field input {
+  border-radius: 0;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Badges, chips, tabs, chat */
+.badge {
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  text-transform: uppercase;
+}
+.chip {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.chip.active {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--primary);
+}
+.bubble.me {
+  background: #6ee7ff;
+  color: var(--ink);
+}
+.tab.active {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Login + landing */
+.auth-shell {
+  box-shadow: 10px 10px 0 var(--ink);
+  background: #fff;
+}
+.auth-inner {
+  box-shadow: none;
+  border-width: 0;
+}
+.lp-bar {
+  background: #fff;
+}
+.lp-card {
+  background: #fff;
+}
+.lp-card:nth-child(3n + 1) {
+  background: #ffe66d;
+}
+.lp-card:nth-child(3n + 2) {
+  background: #ff9ecd;
+}
+.lp-card:nth-child(3n) {
+  background: #7cffb2;
+}
+.lp-card p,
+.lp-foot {
+  color: var(--ink);
+}

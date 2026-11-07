@@ -132,6 +132,31 @@ const num = (v) => (v === '' || v == null ? undefined : Number(v));
 const dt = (s) => (s ? new Date(s).toLocaleString('en-IN') : '');
 const day = (s) => (s ? new Date(s).toLocaleDateString('en-IN') : '');
 const yesNo = (b) => (b ? 'yes' : 'no');
+/** Small coloured pill. kind: ok | low | out | muted. */
+const badge = (text, kind) => `<span class="badge ${esc(kind)}">${esc(text)}</span>`;
+const poStatusKind = {
+  draft: 'muted',
+  ordered: 'info',
+  partially_received: 'low',
+  received: 'ok',
+  cancelled: 'out',
+};
+const poBadge = (o) =>
+  badge(o.status.replace('_', ' '), poStatusKind[o.status] ?? 'muted') +
+  (o.overdue ? ' ' + badge('overdue', 'out') : '');
+const restockKind = { reorder: 'out', watch: 'low', ordered: 'info', ok: 'ok' };
+const restockBadge = (s) => badge(s, restockKind[s] ?? 'muted');
+const planKind = { draft: 'info', confirmed: 'ok', cancelled: 'out', expired: 'muted' };
+const planBadge = (s) => badge(s, planKind[s] ?? 'muted');
+const saleKind = {
+  completed: 'ok',
+  partially_returned: 'low',
+  returned: 'out',
+  cancelled: 'muted',
+};
+const saleBadge = (s) => badge(s.replaceAll('_', ' '), saleKind[s] ?? 'muted');
+const activeBadge = (b) => badge(yesNo(b), b ? 'ok' : 'muted');
+const stockBadge = (s) => badge(s, s === 'ok' ? 'ok' : s === 'low' ? 'low' : 'out');
 const can = (p) => !!user && ROLE_PERMISSIONS[user.role].has(p);
 const newRef = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
@@ -178,6 +203,7 @@ const stateOptions = (selected, blank) =>
 
 function say(text, isError = false) {
   $('#msg').textContent = text ? (isError ? 'Error: ' : '') + text : '';
+  $('#msg').className = isError ? 'error' : '';
   if (text) window.scrollTo(0, 0);
 }
 
@@ -307,14 +333,58 @@ function bindPicker(id, onPick) {
 // ---------------------------------------------------------------------------
 // Pages
 
+// Public landing page (#/welcome): no login needed.
+async function welcomePage() {
+  $('#nav').innerHTML = '';
+  const feature = (title, text) => `<div class="lp-card"><h3>${title}</h3><p>${text}</p></div>`;
+  show(`<div class="lp">
+<header class="lp-bar"><strong>StockSmart</strong><a class="btn" href="#/login">Sign in</a></header>
+<section class="lp-hero">
+  <h1>Stock, sales and billing, all in one place</h1>
+  <p>Track products, ring up sales, order from suppliers and see what to restock next.</p>
+  <p><a class="btn" href="#/login">Get started</a></p>
+</section>
+<div class="lp-grid">
+  ${feature('Point of sale', 'Fast billing with GST handled for you.')}
+  ${feature('Inventory', 'See stock levels and low-stock alerts at a glance.')}
+  ${feature('Purchase orders', 'Order from suppliers and receive stock in one click.')}
+  ${feature('Smart restock', 'Forecasts tell you what to buy and when.')}
+  ${feature('Reports', 'Sales and profit reports you can read quickly.')}
+  ${feature('AI assistant', 'Ask questions about your shop in plain words.')}
+</div>
+<footer class="lp-foot">StockSmart &copy; 2026</footer>
+</div>`);
+}
+
 async function loginPage() {
   $('#nav').innerHTML = '';
-  show(`<h1>StockSmart - sign in</h1>
-<form id="login">
-  <p>Email <input name="email" type="email" required autocomplete="username"></p>
-  <p>Password <input name="password" type="password" required autocomplete="current-password"></p>
-  <button>Sign in</button>
-</form>`);
+  const icon = (d) =>
+    `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+  const MAIL =
+    'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z';
+  const LOCK =
+    'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z';
+  const EYE =
+    'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z';
+  show(`<div class="auth">
+<div class="auth-shell">
+  <div class="auth-inner">
+    <p class="auth-brand">StockSmart</p>
+    <h1>Welcome back</h1>
+    <p class="sub">Sign in to manage your stock, sales and purchases.</p>
+    <form id="login">
+      <div class="field">${icon(MAIL)}<input name="email" type="email" placeholder="Email" required autocomplete="username"></div>
+      <div class="field">${icon(LOCK)}<input name="password" type="password" placeholder="Password" required autocomplete="current-password"><button type="button" id="toggle-pw" class="eye" aria-label="Show or hide password">${icon(EYE)}</button></div>
+      <button class="auth-submit">Sign in</button>
+    </form>
+  </div>
+  <p class="auth-foot">New here? Ask an admin to create your account.</p>
+</div>
+</div>`);
+  $('#toggle-pw').addEventListener('click', () => {
+    const pw = $('#login [name=password]');
+    pw.type = pw.type === 'password' ? 'text' : 'password';
+  });
   onSubmit('#login', async (fd) => {
     const res = await api('/auth/login', { method: 'POST', body: fd });
     token = res.accessToken;
@@ -347,45 +417,51 @@ async function dashboardPage(_m, q) {
   show(`<h1>Dashboard</h1>
 <p>${esc(d.period.from)} to ${esc(d.period.to)} (compared with ${esc(d.previous.from)} to ${esc(d.previous.to)})</p>
 ${filterForm('/dashboard', q, `From <input type="date" name="from" value="${esc(q.get('from'))}"> To <input type="date" name="to" value="${esc(q.get('to'))}">`)}
-<h2>Totals</h2>
-${table(totalsRows, [
-  ['', (r) => r[0]],
-  ['This period', (r) => (r[3] ? rs(r[1]) : r[1])],
-  ['Previous', (r) => (r[3] ? rs(r[2]) : r[2])],
-])}
+<div class="bento">
+${totalsRows
+  .map((r) => {
+    const size = r[0] === 'Net sales' ? ' hero' : r[0] === 'Gross profit' ? ' wide' : '';
+    return `<div class="stat${size}"><span class="label">${esc(r[0])}</span><strong>${r[3] ? rs(r[1]) : r[1]}</strong><small>Previous: ${r[3] ? rs(r[2]) : r[2]}</small></div>`;
+  })
+  .join('')}
 ${
   alerts
-    ? `<h2>Restock alerts</h2><p>Reorder: ${alerts.reorder}, running out: ${alerts.runningOut}, out of stock: ${alerts.outOfStock}. ${link('/restock', 'Smart restock')}${alerts.openPlan ? ' | Open plan: ' + link('/restock/plans/' + alerts.openPlan.id, alerts.openPlan.planNumber) : ''}</p>`
+    ? `<div class="alert-box wide"><span class="label">Restock alerts</span><br>Reorder: <b>${alerts.reorder}</b> &middot; Running out: <b>${alerts.runningOut}</b> &middot; Out of stock: <b>${alerts.outOfStock}</b><br>${link('/restock', 'Smart restock')}${alerts.openPlan ? ' | Open plan: ' + link('/restock/plans/' + alerts.openPlan.id, alerts.openPlan.planNumber) : ''}</div>`
     : ''
 }
-<h2>Stock</h2>
-<p>Value at cost ${rs(d.stock.costValue)}, at selling price ${rs(d.stock.retailValue)}. Products ${d.stock.products}, low ${d.stock.lowStock}, out ${d.stock.outOfStock}.</p>
+  <div class="stat"><span class="label">Value at cost</span><strong>${rs(d.stock.costValue)}</strong></div>
+  <div class="stat"><span class="label">Value at selling price</span><strong>${rs(d.stock.retailValue)}</strong></div>
+  <div class="stat"><span class="label">Products</span><strong>${d.stock.products}</strong></div>
+  <div class="stat warn"><span class="label">Low stock</span><strong>${d.stock.lowStock}</strong></div>
+  <div class="stat bad"><span class="label">Out of stock</span><strong>${d.stock.outOfStock}</strong></div>
+<section class="tile wide"><h2>Needs restock</h2>
 ${table(d.stock.needsRestock, [
   ['Product', (r) => link('/products/' + r.id, r.name), true],
   ['Stock', (r) => `${r.stock} ${r.unit}`],
   ['Reorder level', (r) => r.reorderLevel],
   ['On order', (r) => r.onOrder],
-])}
-<h2>Top products</h2>
+])}</section>
+<section class="tile wide"><h2>Top products</h2>
 ${table(d.topProducts, [
   ['Product', (r) => link('/products/' + r.product.id, r.product.name), true],
   ['Qty', (r) => `${r.quantity} ${r.product.unit}`],
   ['Sales', (r) => rs(r.sales)],
   ['Profit', (r) => rs(r.profit)],
-])}
-<h2>Payments</h2>
+])}</section>
+<section class="tile wide"><h2>Payments</h2>
 ${table(d.payments, [
   ['Method', (r) => r.method],
   ['Bills', (r) => r.bills],
   ['Amount', (r) => rs(r.amount)],
-])}
-<h2>By day</h2>
+])}</section>
+<section class="tile wide"><h2>By day</h2>
 ${table(d.daily, [
   ['Date', (r) => r.date],
   ['Bills', (r) => r.bills],
   ['Net sales', (r) => rs(r.netSales)],
   ['Refunds', (r) => rs(r.refunds)],
-])}`);
+])}</section>
+</div>`);
   bindFilters('/dashboard');
 }
 
@@ -396,10 +472,14 @@ const pos = { lines: [], customer: null, customers: [], clientRef: newRef(), las
 async function posPage() {
   const shop = await getSettings();
   show(`<h1>Point of sale</h1>
-${pos.last ? `<p>Last bill: ${link('/sales/' + pos.last.id, pos.last.invoiceNumber)} total ${rs(pos.last.grandTotal)} <button id="last-pdf">Print invoice PDF</button></p>` : ''}
+${pos.last ? `<div class="last-bill">Last bill: ${link('/sales/' + pos.last.id, pos.last.invoiceNumber)} total <b>${rs(pos.last.grandTotal)}</b> <button id="last-pdf">Print invoice PDF</button></div>` : ''}
+<div class="pos">
+<div class="pos-left">
 ${pickerHtml('pos-add')}
 <h2>Cart</h2>
 <div id="cart"></div>
+</div>
+<div class="pos-right">
 <h2>Customer</h2>
 <form id="cust-find">Search (name/phone): <input name="search"> <button>Find</button></form>
 <p>Customer: <select id="cust">${options(
@@ -408,14 +488,17 @@ ${pickerHtml('pos-add')}
     'Walk-in customer',
   )}</select> ${link('/customers?new=1', 'add customer')}</p>
 <h2>Payment</h2>
-<form id="pay">
+<form id="pay" class="pay-form">
   <p>Cash <input name="cash" type="number" step="0.01" min="0"></p>
   <p>Card <input name="card" type="number" step="0.01" min="0"> ref <input name="cardRef"></p>
   <p>UPI <input name="upi" type="number" step="0.01" min="0"> ref <input name="upiRef"></p>
   <p>Notes <input name="notes"></p>
-  <button type="button" id="fill-cash">All cash</button> <button type="button" id="fill-upi">All UPI</button> <button type="button" id="fill-card">All card</button>
-  <button>Charge</button> <button type="button" id="clear">Clear bill</button>
-</form>`);
+  <div class="quick"><button type="button" id="fill-cash">All cash</button> <button type="button" id="fill-upi">All UPI</button> <button type="button" id="fill-card">All card</button></div>
+  <button class="charge">Charge</button>
+  <button type="button" id="clear" class="danger">Clear bill</button>
+</form>
+</div>
+</div>`);
 
   const interState = () => !!pos.customer?.stateCode && pos.customer.stateCode !== shop.stateCode;
   const totals = () => {
@@ -466,12 +549,12 @@ ${pickerHtml('pos-add')}
             true,
           ],
           ['Line total', (_l, i) => (calc ? rs(calc.amounts[i].total) : '?')],
-          ['', (_l, i) => `<button data-rm="${i}">remove</button>`, true],
+          ['', (_l, i) => `<button data-rm="${i}" class="danger small">remove</button>`, true],
         ],
         'Cart is empty.',
       ) +
       (calc && pos.lines.length
-        ? `<p>Taxable ${rs(calc.totals.taxable)} | ${interState() ? `IGST ${rs(calc.totals.igst)}` : `CGST ${rs(calc.totals.cgst)} SGST ${rs(calc.totals.sgst)}`} | Round off ${rs(calc.totals.roundOff)} | <b>Total ${rs(calc.totals.grandTotal)}</b></p>`
+        ? `<div class="bill-total"><span class="breakdown">Taxable ${rs(calc.totals.taxable)} | ${interState() ? `IGST ${rs(calc.totals.igst)}` : `CGST ${rs(calc.totals.cgst)} SGST ${rs(calc.totals.sgst)}`} | Round off ${rs(calc.totals.roundOff)}</span><span class="grand">Total <b>${rs(calc.totals.grandTotal)}</b></span></div>`
         : '');
     $$('[data-qty]').forEach((el) =>
       el.addEventListener('change', () => {
@@ -582,7 +665,7 @@ async function salesPage(_m, q) {
   const res = await api(`/sales?${q}`);
   show(`<h1>Sales</h1>
 ${filterForm('/sales', q, `From <input type="date" name="from" value="${esc(q.get('from'))}"> To <input type="date" name="to" value="${esc(q.get('to'))}"> Search <input name="search" value="${esc(q.get('search'))}"> Method <select name="method">${options(PAYMENT_METHODS, q.get('method'), 'any')}</select>`)}
-<p>${res.summary.count} bills, ${rs(res.summary.total)}</p>
+<p class="sub">${res.summary.count} bills, <b>${rs(res.summary.total)}</b></p>
 ${table(res.data, [
   ['Invoice', (s) => link('/sales/' + s.id, s.invoiceNumber), true],
   ['Date', (s) => dt(s.soldAt)],
@@ -591,7 +674,7 @@ ${table(res.data, [
   ['Tax', (s) => rs(s.totalTax)],
   ['Total', (s) => rs(s.grandTotal)],
   ['Paid by', (s) => s.paymentMethods.join(', ')],
-  ['Status', (s) => s.status],
+  ['Status', (s) => saleBadge(s.status), true],
   ['Cashier', (s) => s.cashier?.name],
 ])}
 ${pager(res, '/sales', q)}`);
@@ -602,31 +685,43 @@ async function saleDetailPage([id]) {
   const { sale: s } = await api(`/sales/${id}`);
   const returnable = s.items.filter((i) => i.quantity - i.returnedQuantity > 0);
   show(`<h1>Sale ${esc(s.invoiceNumber)}</h1>
-<p><button id="pdf">Invoice PDF</button> ${link('/sales', 'all sales')}</p>
-${fields([
-  ['Date', dt(s.soldAt)],
-  ['Status', s.status],
-  [
-    'Customer',
-    s.customer
-      ? `${s.customer.name} ${s.customer.phone ?? ''} ${s.customer.gstin ?? ''}`
-      : 'Walk-in',
-  ],
-  ['Place of supply', s.placeOfSupply],
-  ['Inter-state', yesNo(s.interState)],
-  ['Cashier', s.cashier?.name],
-  ['Gross', rs(s.gross)],
-  ['Discount', rs(s.discount)],
-  ['Taxable', rs(s.taxable)],
-  ['CGST', rs(s.cgst)],
-  ['SGST', rs(s.sgst)],
-  ['IGST', rs(s.igst)],
-  ['Round off', rs(s.roundOff)],
-  ['Grand total', rs(s.grandTotal)],
-  ['Refunded', rs(s.refundedTotal)],
-  ['Notes', s.notes],
-])}
-<h2>Items</h2>
+<div class="actions"><button id="pdf">Invoice PDF</button> ${link('/sales', 'all sales')}</div>
+<p>${saleBadge(s.status)}</p>
+<div class="bento">
+  <div class="stat hero"><span class="label">Grand total</span><strong>${rs(s.grandTotal)}</strong><small>Taxable ${rs(s.taxable)}</small></div>
+  <div class="stat"><span class="label">Items</span><strong>${s.items.length}</strong></div>
+  <div class="stat bad"><span class="label">Refunded</span><strong>${rs(s.refundedTotal)}</strong></div>
+  <div class="stat wide"><span class="label">Customer</span><strong>${esc(s.customer?.name ?? 'Walk-in')}</strong><small>${esc(dt(s.soldAt))}</small></div>
+<section class="tile wide"><h2>Details</h2>${fields([
+    ['Date', dt(s.soldAt)],
+    ['Status', s.status],
+    [
+      'Customer',
+      s.customer
+        ? `${s.customer.name} ${s.customer.phone ?? ''} ${s.customer.gstin ?? ''}`
+        : 'Walk-in',
+    ],
+    ['Place of supply', s.placeOfSupply],
+    ['Inter-state', yesNo(s.interState)],
+    ['Cashier', s.cashier?.name],
+    ['Gross', rs(s.gross)],
+    ['Discount', rs(s.discount)],
+    ['Taxable', rs(s.taxable)],
+    ['CGST', rs(s.cgst)],
+    ['SGST', rs(s.sgst)],
+    ['IGST', rs(s.igst)],
+    ['Round off', rs(s.roundOff)],
+    ['Grand total', rs(s.grandTotal)],
+    ['Refunded', rs(s.refundedTotal)],
+    ['Notes', s.notes],
+  ])}</section>
+<section class="tile wide"><h2>Payments</h2>
+${table(s.payments, [
+  ['Method', (p) => p.method],
+  ['Amount', (p) => rs(p.amount)],
+  ['Reference', (p) => p.reference],
+])}</section>
+<section class="tile full"><h2>Items</h2>
 ${table(s.items, [
   ['Product', (i) => `${i.product.sku} ${i.product.name}`],
   ['HSN', (i) => i.hsnCode],
@@ -637,23 +732,18 @@ ${table(s.items, [
   ['Taxable', (i) => rs(i.taxable)],
   ['Total', (i) => rs(i.total)],
   ['Returned', (i) => i.returnedQuantity],
-])}
-<h2>Payments</h2>
-${table(s.payments, [
-  ['Method', (p) => p.method],
-  ['Amount', (p) => rs(p.amount)],
-  ['Reference', (p) => p.reference],
-])}
-<h2>Returns</h2>
+])}</section>
+<section class="tile full"><h2>Returns</h2>
 ${table(s.returns, [
   ['Credit note', (r) => link('/returns/' + r.id, r.returnNumber), true],
   ['Date', (r) => dt(r.returnedAt)],
   ['Refund', (r) => rs(r.totalRefund)],
-])}
+])}</section>
+</div>
 ${
   can('returns:create') && returnable.length
     ? `<h2>Return items</h2>
-<form id="ret">
+<form id="ret" class="form wide">
 ${table(returnable, [
   ['Product', (i) => `${i.product.sku} ${i.product.name}`],
   ['Can return', (i) => i.quantity - i.returnedQuantity],
@@ -698,9 +788,9 @@ ${table(returnable, [
 async function returnsPage(_m, q) {
   const res = await api(`/returns?${q}`);
   show(`<h1>Returns</h1>
-<p>To return goods, open the sale (${link('/sales', 'sales')}) and use the return form there.</p>
+<p class="sub">To return goods, open the sale (${link('/sales', 'sales')}) and use the return form there.</p>
 ${filterForm('/returns', q, `From <input type="date" name="from" value="${esc(q.get('from'))}"> To <input type="date" name="to" value="${esc(q.get('to'))}"> Search <input name="search" value="${esc(q.get('search'))}">`)}
-<p>${res.summary.count} returns, ${rs(res.summary.total)} refunded</p>
+<p class="sub">${res.summary.count} returns, <b>${rs(res.summary.total)}</b> refunded</p>
 ${table(res.data, [
   ['Credit note', (r) => link('/returns/' + r.id, r.returnNumber), true],
   ['Date', (r) => dt(r.returnedAt)],
@@ -718,7 +808,7 @@ ${pager(res, '/returns', q)}`);
 async function returnDetailPage([id]) {
   const { saleReturn: r } = await api(`/returns/${id}`);
   show(`<h1>Return ${esc(r.returnNumber)}</h1>
-<p><button id="pdf">Credit note PDF</button></p>
+<div class="actions"><button id="pdf">Credit note PDF</button></div>
 ${fields([
   ['Date', dt(r.returnedAt)],
   ['Invoice', r.sale.invoiceNumber],
@@ -751,7 +841,7 @@ ${table(r.items, [
 async function productsPage(_m, q) {
   const [res, cats] = await Promise.all([api(`/products?${q}`), api('/categories')]);
   show(`<h1>Products</h1>
-${can('products:write') ? `<p>${link('/products/new', 'New product')}</p>` : ''}
+${can('products:write') ? `<p><a class="btn" href="#/products/new">+ New product</a></p>` : ''}
 ${filterForm(
   '/products',
   q,
@@ -765,17 +855,25 @@ Stock <select name="stock">${options(['ok', 'low', 'out'], q.get('stock'), 'any'
 Status <select name="status">${options(['active', 'inactive', 'all'], q.get('status'))}</select>
 Sort <select name="sort">${options(['name', '-name', 'sku', 'stock', '-stock', 'sellingPrice', '-sellingPrice', '-updatedAt'], q.get('sort'))}</select>`,
 )}
+<div class="bento">
+  <div class="stat"><span class="label">Matching products</span><strong>${res.total}</strong></div>
+  <div class="stat"><span class="label">Shown on this page</span><strong>${res.data.length}</strong></div>
+  <div class="stat warn"><span class="label">Low (this page)</span><strong>${res.data.filter((p) => p.stockStatus === 'low').length}</strong></div>
+  <div class="stat bad"><span class="label">Out (this page)</span><strong>${res.data.filter((p) => p.stockStatus === 'out').length}</strong></div>
+<section class="tile full">
 ${table(res.data, [
   ['SKU', (p) => p.sku],
   ['Name', (p) => link('/products/' + p.id, p.name), true],
   ['Category', (p) => p.category?.name],
   ['Stock', (p) => `${p.stock} ${p.unit}`],
-  ['Status', (p) => p.stockStatus],
+  ['Status', (p) => stockBadge(p.stockStatus), true],
   ['On order', (p) => p.onOrder],
   ['Price', (p) => rs(p.sellingPrice)],
-  ['Active', (p) => yesNo(p.isActive)],
+  ['Active', (p) => badge(yesNo(p.isActive), p.isActive ? 'ok' : 'muted'), true],
 ])}
-${pager(res, '/products', q)}`);
+${pager(res, '/products', q)}
+</section>
+</div>`);
   bindFilters('/products');
 }
 
@@ -785,30 +883,33 @@ async function productDetailPage([id]) {
     ? await api(`/inventory/movements?${new URLSearchParams({ product: id, pageSize: 10 })}`)
     : null;
   show(`<h1>${esc(p.name)}</h1>
-<p>${can('products:write') ? link(`/products/${id}/edit`, 'Edit') : ''} ${can('inventory:adjust') ? link(`/adjust?product=${id}`, 'Adjust stock') : ''} ${can('forecast:read') ? link(`/forecast/${id}`, 'Forecast') : ''} ${can('inventory:read') ? link(`/movements?product=${id}`, 'All movements') : ''}</p>
-${fields([
-  ['SKU', p.sku],
-  ['Barcode', p.barcode],
-  ['Category', p.category?.name],
-  ['Brand', p.brand],
-  ['Description', p.description],
-  ['Unit', p.unit],
-  ['HSN', p.hsnCode],
-  ['GST %', p.gstRate],
-  ['Cost price', rs(p.costPrice)],
-  ['Selling price', rs(p.sellingPrice) + (p.taxInclusive ? ' (incl GST)' : ' (+ GST)')],
-  ['MRP', rs(p.mrp)],
-  ['Stock', `${p.stock} ${p.unit} (${p.stockStatus})`],
-  ['On order', p.onOrder],
-  ['Reorder level', p.reorderLevel],
-  ['Reorder quantity', p.reorderQuantity],
-  ['Pack size', p.packSize],
-  ['Preferred supplier', p.preferredSupplier?.name],
-  ['Image URL', p.imageUrl],
-  ['Active', yesNo(p.isActive)],
-  ['Updated', dt(p.updatedAt)],
-])}
-${moves ? `<h2>Recent stock movements</h2>${movementsTable(moves.data)}` : ''}`);
+<div class="actions">${can('products:write') ? link(`/products/${id}/edit`, 'Edit') : ''} ${can('inventory:adjust') ? link(`/adjust?product=${id}`, 'Adjust stock') : ''} ${can('forecast:read') ? link(`/forecast/${id}`, 'Forecast') : ''} ${can('inventory:read') ? link(`/movements?product=${id}`, 'All movements') : ''}</div>
+<div class="bento">
+  <div class="stat hero"><span class="label">In stock</span><strong>${esc(p.stock)} ${esc(p.unit)}</strong><small>${stockBadge(p.stockStatus)} &nbsp; On order: ${esc(p.onOrder)}</small></div>
+  <div class="stat wide"><span class="label">Selling price</span><strong>${rs(p.sellingPrice)}</strong><small>${p.taxInclusive ? 'incl GST' : '+ GST'}${p.mrp != null ? ' · MRP ' + rs(p.mrp) : ''}</small></div>
+  <div class="stat"><span class="label">Cost price</span><strong>${rs(p.costPrice)}</strong></div>
+  <div class="stat"><span class="label">GST</span><strong>${esc(p.gstRate)}%</strong></div>
+  <section class="tile wide"><h2>Details</h2>${fields([
+    ['SKU', p.sku],
+    ['Barcode', p.barcode],
+    ['Category', p.category?.name],
+    ['Brand', p.brand],
+    ['Description', p.description],
+    ['Unit', p.unit],
+    ['HSN', p.hsnCode],
+    ['Pack size', p.packSize],
+    ['Image URL', p.imageUrl],
+    ['Active', yesNo(p.isActive)],
+    ['Updated', dt(p.updatedAt)],
+  ])}</section>
+  <section class="tile wide"><h2>Restocking</h2>${fields([
+    ['Reorder level', p.reorderLevel],
+    ['Reorder quantity', p.reorderQuantity],
+    ['Preferred supplier', p.preferredSupplier?.name],
+    ['On order', p.onOrder],
+  ])}</section>
+${moves ? `<section class="tile full"><h2>Recent stock movements</h2>${movementsTable(moves.data)}</section>` : ''}
+</div>`);
 }
 
 async function productFormPage([id]) {
@@ -829,11 +930,11 @@ async function productFormPage([id]) {
   const input = (name, label, value, attrs = '') =>
     `<p>${esc(label)} <input name="${name}" value="${esc(value)}" ${attrs}></p>`;
   show(`<h1>${product ? 'Edit ' + esc(product.name) : 'New product'}</h1>
-<form id="prod">
+<form id="prod" class="form wide cols">
 ${input('sku', 'SKU', p.sku, 'required')}
 ${input('barcode', 'Barcode', p.barcode)}
 ${input('name', 'Name', p.name, 'required')}
-<p>Description <textarea name="description">${esc(p.description)}</textarea></p>
+<p class="full">Description <textarea name="description">${esc(p.description)}</textarea></p>
 <p>Category <select name="category" required>${options(
     cats.data.map((c) => [c.id, c.name]),
     p.category?.id,
@@ -861,7 +962,7 @@ ${
 }
 ${input('imageUrl', 'Image URL', p.imageUrl)}
 ${product ? `<p><label><input type="checkbox" name="isActive" ${p.isActive ? 'checked' : ''}> Active</label></p>` : input('openingStock', 'Opening stock', 0, 'type="number" step="any" min="0"')}
-<button>Save</button> ${link(product ? '/products/' + product.id : '/products', 'cancel')}
+<div class="form-actions"><button>Save</button> ${link(product ? '/products/' + product.id : '/products', 'cancel')}</div>
 </form>`);
   onSubmit('#prod', async (fd) => {
     const clear = product ? null : undefined; // PATCH: null clears an optional field
@@ -904,20 +1005,20 @@ async function categoriesPage() {
   show(`<h1>Categories</h1>
 ${
   write
-    ? `<form id="cat">Name <input name="name" required> Description <input name="description"> <button>Add category</button></form>`
+    ? `<form id="cat" class="inline-form card">Name <input name="name" required> Description <input name="description"> <button>Add category</button></form>`
     : ''
 }
 ${table(res.data, [
   ['Name', (c) => link(`/products?category=${c.id}&status=all`, c.name), true],
   ['Description', (c) => c.description],
   ['Products', (c) => c.productCount],
-  ['Active', (c) => yesNo(c.isActive)],
+  ['Active', (c) => activeBadge(c.isActive), true],
   ...(write
     ? [
         [
           '',
           (c) =>
-            `<button data-edit="${c.id}">rename</button> <button data-toggle="${c.id}">${c.isActive ? 'deactivate' : 'activate'}</button> <button data-del="${c.id}">delete</button>`,
+            `<button data-edit="${c.id}" class="secondary small">rename</button> <button data-toggle="${c.id}" class="secondary small">${c.isActive ? 'deactivate' : 'activate'}</button> <button data-del="${c.id}" class="danger small">delete</button>`,
           true,
         ],
       ]
@@ -1002,11 +1103,17 @@ async function inventoryPage() {
         : []),
     ]);
   show(`<h1>Inventory</h1>
-<p>${link('/movements', 'Stock movements')} ${can('inventory:adjust') ? link('/adjust', 'Adjust stock') : ''}</p>
+<div class="actions">${link('/movements', 'Stock movements')} ${can('inventory:adjust') ? link('/adjust', 'Adjust stock') : ''}</div>
+<div class="bento">
 ${
   summary
-    ? `<h2>Stock value</h2>
-<p>At cost ${rs(summary.costValue)}, at selling price ${rs(summary.retailValue)}. ${summary.products} products, ${summary.lowStock} low, ${summary.outOfStock} out. Write-offs last 30 days: ${rs(summary.writeOffs30d.value)}</p>
+    ? `
+  <div class="stat hero"><span class="label">At selling price</span><strong>${rs(summary.retailValue)}</strong><small>At cost ${rs(summary.costValue)}</small></div>
+  <div class="stat"><span class="label">Products</span><strong>${summary.products}</strong></div>
+  <div class="stat warn"><span class="label">Low stock</span><strong>${summary.lowStock}</strong></div>
+  <div class="stat bad"><span class="label">Out of stock</span><strong>${summary.outOfStock}</strong></div>
+  <div class="stat"><span class="label">Write-offs (30 days)</span><strong>${rs(summary.writeOffs30d.value)}</strong></div>
+<section class="tile full"><h2>Stock value by category</h2>
 ${table(summary.byCategory, [
   ['Category', (r) => r.category.name],
   ['Products', (r) => r.products],
@@ -1014,13 +1121,14 @@ ${table(summary.byCategory, [
   ['Retail value', (r) => rs(r.retailValue)],
   ['Low', (r) => r.lowStock],
   ['Out', (r) => r.outOfStock],
-])}`
+])}</section>`
     : ''
 }
-<h2>Out of stock (${out.total})</h2>
-${prodTable(out.data)}
-<h2>Low stock (${low.total})</h2>
-${prodTable(low.data)}`);
+<section class="tile wide"><h2>Out of stock (${out.total})</h2>
+${prodTable(out.data)}</section>
+<section class="tile wide"><h2>Low stock (${low.total})</h2>
+${prodTable(low.data)}</section>
+</div>`);
 }
 
 async function movementsPage(_m, q) {
@@ -1048,7 +1156,7 @@ async function adjustPage(_m, q) {
     });
   show(`<h1>Adjust stock</h1>
 ${pickerHtml('adj-add')}
-<form id="adj">
+<form id="adj" class="form wide">
 <div id="adj-lines"></div>
 <p>Reason <select name="reason">${options(Object.entries(ADJUSTMENT_REASON_LABELS))}</select></p>
 <p>Note <input name="note" size="40"></p>
@@ -1079,7 +1187,11 @@ ${pickerHtml('adj-add')}
           (l, i) => `<input data-q="${i}" type="number" step="any" value="${esc(l.quantity)}">`,
           true,
         ],
-        ['', (_l, i) => `<button type="button" data-rm="${i}">remove</button>`, true],
+        [
+          '',
+          (_l, i) => `<button type="button" data-rm="${i}" class="danger small">remove</button>`,
+          true,
+        ],
       ],
       'Add products above.',
     );
@@ -1157,13 +1269,13 @@ ${table(res.data, [
   ['State', (x) => x.stateCode],
   ['Lead time (days)', (x) => x.leadTimeDays],
   ['Products', (x) => link(`/products?supplier=${x.id}&status=all`, String(x.productCount)), true],
-  ['Active', (x) => yesNo(x.isActive)],
+  ['Active', (x) => activeBadge(x.isActive), true],
   ...(manage
     ? [
         [
           '',
           (x) =>
-            `${link('/suppliers?edit=' + x.id, 'edit')} <button data-del="${x.id}">delete</button>`,
+            `${link('/suppliers?edit=' + x.id, 'edit')} <button data-del="${x.id}" class="danger small">delete</button>`,
           true,
         ],
       ]
@@ -1172,7 +1284,7 @@ ${table(res.data, [
 ${
   manage
     ? `<h2>${editing ? 'Edit ' + esc(editing.name) : 'New supplier'}</h2>
-<form id="sup">
+<form id="sup" class="form">
 <p>Name <input name="name" required value="${esc(s.name)}"></p>
 <p>Contact person <input name="contactPerson" value="${esc(s.contactPerson)}"></p>
 <p>Phone <input name="phone" value="${esc(s.phone)}"></p>
@@ -1215,7 +1327,7 @@ ${
 async function purchasesPage(_m, q) {
   const [res, sups] = await Promise.all([api(`/purchase-orders?${q}`), api('/suppliers')]);
   show(`<h1>Purchase orders</h1>
-${can('purchases:manage') ? `<p>${link('/purchases/new', 'New purchase order')}</p>` : ''}
+${can('purchases:manage') ? `<p><a class="btn" href="#/purchases/new">+ New purchase order</a></p>` : ''}
 ${filterForm(
   '/purchases',
   q,
@@ -1230,7 +1342,7 @@ PO number <input name="search" value="${esc(q.get('search'))}">`,
 ${table(res.data, [
   ['PO', (o) => link('/purchases/' + o.id, o.poNumber), true],
   ['Supplier', (o) => o.supplier.name],
-  ['Status', (o) => o.status + (o.overdue ? ' (overdue)' : '')],
+  ['Status', (o) => poBadge(o), true],
   ['Items', (o) => o.itemCount],
   ['Total', (o) => rs(o.total)],
   ['Ordered', (o) => day(o.orderedAt)],
@@ -1256,7 +1368,7 @@ async function purchaseFormPage([id]) {
     : [];
   show(`<h1>${order ? 'Edit ' + esc(order.poNumber) : 'New purchase order'}</h1>
 ${pickerHtml('po-add')}
-<form id="po">
+<form id="po" class="form wide">
 <div id="po-lines"></div>
 <p>Supplier <select name="supplier" required>${options(
     sups.data
@@ -1267,7 +1379,7 @@ ${pickerHtml('po-add')}
   )}</select></p>
 <p>Expected delivery <input type="date" name="expectedAt" value="${esc(order?.expectedAt?.slice(0, 10))}"> (blank = supplier lead time)</p>
 <p>Notes <input name="notes" size="40" value="${esc(order?.notes)}"></p>
-<button name="act" value="draft">Save draft</button> <button name="act" value="place">Place order</button>
+<button name="act" value="draft" class="secondary">Save draft</button> <button name="act" value="place">Place order</button>
 </form>`);
   const render = () => {
     $('#po-lines').innerHTML = table(
@@ -1286,7 +1398,11 @@ ${pickerHtml('po-add')}
             `<input data-c="${i}" type="number" step="0.01" min="0" value="${rupeesValue(l.unitCost)}">`,
           true,
         ],
-        ['', (_l, i) => `<button type="button" data-rm="${i}">remove</button>`, true],
+        [
+          '',
+          (_l, i) => `<button type="button" data-rm="${i}" class="danger small">remove</button>`,
+          true,
+        ],
       ],
       'Add products above.',
     );
@@ -1344,26 +1460,39 @@ async function purchaseDetailPage([id]) {
   const open = o.status === 'ordered' || o.status === 'partially_received';
   const remaining = o.items.filter((i) => i.remainingQuantity > 0);
   show(`<h1>Purchase order ${esc(o.poNumber)}</h1>
-${fields([
-  ['Status', o.status + (o.overdue ? ' (overdue)' : '')],
-  [
-    'Supplier',
-    `${o.supplierDetails.name} ${o.supplierDetails.gstin ?? ''} ${o.supplierDetails.phone ?? ''}`,
-  ],
-  ['Inter-state', yesNo(o.interState)],
-  ['Ordered', dt(o.orderedAt)],
-  ['Expected', day(o.expectedAt)],
-  ['Received', dt(o.receivedAt)],
-  ['Cancelled', o.cancelledAt ? `${dt(o.cancelledAt)}: ${o.cancelReason ?? ''}` : ''],
-  ['Taxable', rs(o.taxable)],
-  ['CGST', rs(o.cgst)],
-  ['SGST', rs(o.sgst)],
-  ['IGST', rs(o.igst)],
-  ['Total', rs(o.total)],
-  ['Notes', o.notes],
-  ['Created by', o.createdBy?.name],
-])}
-<h2>Items</h2>
+<p>${poBadge(o)}</p>
+<div class="bento">
+  <div class="stat hero"><span class="label">Order total</span><strong>${rs(o.total)}</strong><small>Taxable ${rs(o.taxable)}</small></div>
+  <div class="stat"><span class="label">Items</span><strong>${o.items.length}</strong></div>
+  <div class="stat"><span class="label">Expected</span><strong>${esc(day(o.expectedAt) || '-')}</strong></div>
+  <div class="stat wide"><span class="label">Supplier</span><strong>${esc(o.supplierDetails.name)}</strong><small>${esc(o.supplierDetails.phone ?? '')}</small></div>
+<section class="tile wide"><h2>Order</h2>${fields([
+    [
+      'Supplier',
+      `${o.supplierDetails.name} ${o.supplierDetails.gstin ?? ''} ${o.supplierDetails.phone ?? ''}`,
+    ],
+    ['Inter-state', yesNo(o.interState)],
+    ['Ordered', dt(o.orderedAt)],
+    ['Expected', day(o.expectedAt)],
+    ['Received', dt(o.receivedAt)],
+    ['Cancelled', o.cancelledAt ? `${dt(o.cancelledAt)}: ${o.cancelReason ?? ''}` : ''],
+    ['Taxable', rs(o.taxable)],
+    ['CGST', rs(o.cgst)],
+    ['SGST', rs(o.sgst)],
+    ['IGST', rs(o.igst)],
+    ['Total', rs(o.total)],
+    ['Notes', o.notes],
+    ['Created by', o.createdBy?.name],
+  ])}</section>
+<section class="tile wide"><h2>Deliveries</h2>
+${table(o.receipts, [
+  ['When', (r) => dt(r.receivedAt)],
+  ['By', (r) => r.receivedBy?.name],
+  ['Supplier invoice', (r) => r.supplierInvoiceNumber],
+  ['Items', (r) => r.items.map((i) => `${i.product.name} x ${i.quantity}`).join(', ')],
+  ['Note', (r) => r.note],
+])}</section>
+<section class="tile full"><h2>Items</h2>
 ${table(o.items, [
   ['Product', (i) => link('/products/' + i.product.id, `${i.product.sku} ${i.product.name}`), true],
   ['Ordered', (i) => `${i.quantity} ${i.product.unit}`],
@@ -1372,24 +1501,17 @@ ${table(o.items, [
   ['Unit cost', (i) => rs(i.unitCost)],
   ['GST %', (i) => i.gstRate],
   ['Total', (i) => rs(i.total)],
-])}
-<h2>Deliveries</h2>
-${table(o.receipts, [
-  ['When', (r) => dt(r.receivedAt)],
-  ['By', (r) => r.receivedBy?.name],
-  ['Supplier invoice', (r) => r.supplierInvoiceNumber],
-  ['Items', (r) => r.items.map((i) => `${i.product.name} x ${i.quantity}`).join(', ')],
-  ['Note', (r) => r.note],
-])}
+])}</section>
+</div>
 ${
   manage && o.status === 'draft'
-    ? `<p>${link(`/purchases/${o.id}/edit`, 'Edit draft')} <button id="place">Place order</button></p>`
+    ? `<div class="actions">${link(`/purchases/${o.id}/edit`, 'Edit draft')} <button id="place">Place order</button></div>`
     : ''
 }
 ${
   manage && open && remaining.length
     ? `<h2>Receive goods</h2>
-<form id="recv">
+<form id="recv" class="form wide">
 ${table(remaining, [
   ['Product', (i) => `${i.product.sku} ${i.product.name}`],
   ['Remaining', (i) => i.remainingQuantity],
@@ -1408,7 +1530,7 @@ ${table(remaining, [
 ${
   manage && (o.status === 'draft' || open)
     ? `<h2>${o.status === 'partially_received' ? 'Close order (rest will not come)' : 'Cancel order'}</h2>
-<form id="cancel">Reason <input name="reason" required> <button>${o.status === 'partially_received' ? 'Close' : 'Cancel order'}</button></form>`
+<form id="cancel" class="inline-form">Reason <input name="reason" required> <button class="danger">${o.status === 'partially_received' ? 'Close' : 'Cancel order'}</button></form>`
     : ''
 }`);
   onClick('#place', async () => {
@@ -1437,7 +1559,7 @@ ${
 
 function customerForm(c = { isActive: true }) {
   const a = c.address ?? {};
-  return `<form id="cust-form">
+  return `<form id="cust-form" class="form">
 <p>Name <input name="name" required value="${esc(c.name)}"></p>
 <p>Phone <input name="phone" value="${esc(c.phone)}"></p>
 <p>Email <input name="email" value="${esc(c.email)}"></p>
@@ -1476,7 +1598,7 @@ ${table(res.data, [
   ['Bills', (c) => c.stats.visits],
   ['Spent', (c) => rs(c.stats.totalSpent)],
   ['Last purchase', (c) => day(c.stats.lastPurchaseAt)],
-  ['Active', (c) => yesNo(c.isActive)],
+  ['Active', (c) => activeBadge(c.isActive), true],
 ])}
 ${pager(res, '/customers', params)}
 ${can('customers:write') ? `<h2>New customer</h2>${customerForm()}` : ''}`);
@@ -1494,47 +1616,53 @@ async function customerDetailPage([id]) {
     api(`/returns?${new URLSearchParams({ customer: id, pageSize: 5 })}`),
   ]);
   show(`<h1>${esc(c.name)}</h1>
-${fields([
-  ['Phone', c.phone],
-  ['Email', c.email],
-  ['GSTIN', c.gstin],
-  ['State', c.stateCode],
-  [
-    'Address',
-    [c.address?.line1, c.address?.line2, c.address?.city, c.address?.pincode]
-      .filter(Boolean)
-      .join(', '),
-  ],
-  ['Active', yesNo(c.isActive)],
-  ['Bills', c.stats.visits],
-  ['Total spent (net)', rs(c.stats.totalSpent)],
-  ['Average bill', rs(c.stats.averageBill)],
-  ['First purchase', day(c.stats.firstPurchaseAt)],
-  ['Last purchase', day(c.stats.lastPurchaseAt)],
-  ['Returns', c.stats.returns],
-  ['Refunded', rs(c.stats.refunded)],
-])}
-<h2>Top products</h2>
+<div class="bento">
+  <div class="stat hero"><span class="label">Total spent (net)</span><strong>${rs(c.stats.totalSpent)}</strong><small>Last purchase: ${esc(day(c.stats.lastPurchaseAt) || '-')}</small></div>
+  <div class="stat"><span class="label">Bills</span><strong>${c.stats.visits}</strong></div>
+  <div class="stat"><span class="label">Average bill</span><strong>${rs(c.stats.averageBill)}</strong></div>
+  <div class="stat wide"><span class="label">Returns</span><strong>${c.stats.returns}</strong><small>Refunded ${rs(c.stats.refunded)}</small></div>
+<section class="tile wide"><h2>Profile</h2>${fields([
+    ['Phone', c.phone],
+    ['Email', c.email],
+    ['GSTIN', c.gstin],
+    ['State', c.stateCode],
+    [
+      'Address',
+      [c.address?.line1, c.address?.line2, c.address?.city, c.address?.pincode]
+        .filter(Boolean)
+        .join(', '),
+    ],
+    ['Active', yesNo(c.isActive)],
+    ['Bills', c.stats.visits],
+    ['Total spent (net)', rs(c.stats.totalSpent)],
+    ['Average bill', rs(c.stats.averageBill)],
+    ['First purchase', day(c.stats.firstPurchaseAt)],
+    ['Last purchase', day(c.stats.lastPurchaseAt)],
+    ['Returns', c.stats.returns],
+    ['Refunded', rs(c.stats.refunded)],
+  ])}</section>
+<section class="tile wide"><h2>Top products</h2>
 ${table(c.topProducts, [
   ['Product', (t) => t.product.name],
   ['Qty', (t) => `${t.quantity} ${t.product.unit}`],
   ['Total', (t) => rs(t.total)],
-])}
-<h2>Recent bills</h2>
+])}</section>
+<section class="tile wide"><h2>Recent bills</h2>
 ${table(sales.data, [
   ['Invoice', (s) => link('/sales/' + s.id, s.invoiceNumber), true],
   ['Date', (s) => dt(s.soldAt)],
   ['Total', (s) => rs(s.grandTotal)],
-  ['Status', (s) => s.status],
+  ['Status', (s) => saleBadge(s.status), true],
 ])}
-${sales.total > sales.data.length ? `<p>${link('/sales?customer=' + id, 'all bills')}</p>` : ''}
-<h2>Recent returns</h2>
+${sales.total > sales.data.length ? `<p>${link('/sales?customer=' + id, 'all bills')}</p>` : ''}</section>
+<section class="tile wide"><h2>Recent returns</h2>
 ${table(returns.data, [
   ['Credit note', (r) => link('/returns/' + r.id, r.returnNumber), true],
   ['Date', (r) => dt(r.returnedAt)],
   ['Refund', (r) => rs(r.totalRefund)],
-])}
-${can('customers:write') ? `<h2>Edit</h2>${customerForm(c)}<p><button id="del">Delete customer</button> (only if never billed)</p>` : ''}`);
+])}</section>
+</div>
+${can('customers:write') ? `<h2>Edit</h2>${customerForm(c)}<p><button id="del" class="danger">Delete customer</button> <span class="sub">(only if never billed)</span></p>` : ''}`);
   onSubmit('#cust-form', async (fd) => {
     await api(`/customers/${id}`, { method: 'PUT', body: customerBody(fd) });
     await reload();
@@ -1579,26 +1707,30 @@ async function reportPage([kind], q) {
       ? ''
       : `From <input type="date" name="from" value="${esc(q.get('from'))}"> To <input type="date" name="to" value="${esc(q.get('to'))}"> `;
   show(`<h1>${esc(r.title)}</h1>
-<p>${['sales', 'products', 'gst', 'stock'].map((k) => (k === kind ? `<b>${k}</b>` : link('/reports/' + k, k))).join(' | ')}</p>
-<p>${esc(r.subtitle)}</p>
+<div class="tabs">${['sales', 'products', 'gst', 'stock'].map((k) => `<a class="tab${k === kind ? ' active' : ''}" href="#/reports/${k}">${k}</a>`).join('')}</div>
+<p class="sub">${esc(r.subtitle)}</p>
 ${filterForm('/reports/' + kind, q, dates + extra + catSelect)}
 <p><button id="pdf">Download PDF</button></p>
-${table(r.highlights, [
-  ['', (h) => h.label],
-  ['', (h) => cell(h.value, h.type)],
-])}
+<div class="bento">${(r.highlights ?? [])
+    .map(
+      (h) =>
+        `<div class="stat"><span class="label">${esc(h.label)}</span><strong>${esc(cell(h.value, h.type))}</strong></div>`,
+    )
+    .join('')}
 ${r.sections
   .map(
-    (s) => `<h2>${esc(s.title)}</h2>
-${s.description ? `<p>${esc(s.description)}</p>` : ''}
-<p><button data-csv="${esc(s.id)}">Download CSV</button></p>
+    (
+      s,
+    ) => `<section class="tile full"><div class="section-head"><h2>${esc(s.title)}</h2><button data-csv="${esc(s.id)}" class="secondary small">Download CSV</button></div>
+${s.description ? `<p class="sub">${esc(s.description)}</p>` : ''}
 ${table(
   s.totals ? [...s.rows, s.totals] : s.rows,
   s.columns.map((c) => [c.label, (row) => cell(row[c.key], c.type)]),
   s.empty ?? 'No rows.',
-)}`,
+)}</section>`,
   )
-  .join('\n')}`);
+  .join('\n')}
+</div>`);
   bindFilters('/reports/' + kind);
   onClick('#pdf', () =>
     download(`/reports/${kind}?${qp(q, { format: 'pdf' })}`, `${kind}-report.pdf`),
@@ -1622,25 +1754,36 @@ async function restockPage(_m, q) {
   const status = q.get('status');
   const items = status ? overview.items.filter((i) => i.status === status) : overview.items;
   show(`<h1>Smart restock</h1>
-<p>${link('/restock/plans', 'Restock plans')} | As of ${dt(overview.asOf)}</p>
-<p>${Object.entries(overview.counts)
-    .map(([k, v]) => link('/restock?status=' + k, `${k}: ${v}`))
-    .join(' | ')} | ${link('/restock', 'all')}</p>
-${accuracy ? `<p>Forecast accuracy (last ${accuracy.weeks} weeks, ${accuracy.products} products): WAPE ${(accuracy.wape * 100).toFixed(1)}% vs moving average ${(accuracy.baseline.wape * 100).toFixed(1)}%</p>` : ''}
+<div class="actions">${link('/restock/plans', 'Restock plans')}</div>
+<p class="sub">As of ${dt(overview.asOf)}</p>
+<div class="chips">${Object.entries(overview.counts)
+    .map(
+      ([k, v]) =>
+        `<a class="chip${status === k ? ' active' : ''}" href="#/restock?status=${esc(k)}">${esc(k)}: ${v}</a>`,
+    )
+    .join('')}<a class="chip${status ? '' : ' active'}" href="#/restock">all</a></div>
+${accuracy ? `<p class="sub">Forecast accuracy (last ${accuracy.weeks} weeks, ${accuracy.products} products): WAPE ${(accuracy.wape * 100).toFixed(1)}% vs moving average ${(accuracy.baseline.wape * 100).toFixed(1)}%</p>` : ''}
+<div class="bento">
+${Object.entries(overview.counts)
+  .map(
+    ([k, v]) =>
+      `<div class="stat${k === 'reorder' ? ' bad' : k === 'watch' ? ' warn' : ''}"><span class="label">${esc(k)}</span><strong>${v}</strong></div>`,
+  )
+  .join('')}
 ${
   can('purchases:manage')
-    ? `<h2>Prepare a restock plan</h2>
-<form id="plan">Supplier <select name="supplier">${options(
+    ? `<section class="tile full"><h2>Prepare a restock plan</h2>
+<form id="plan" class="inline-form">Supplier <select name="supplier">${options(
         sups.data.map((s) => [s.id, s.name]),
         '',
         'all suppliers',
-      )}</select> Budget ₹ (incl GST, optional) <input name="budget" type="number" step="0.01" min="1"> <button>Prepare draft plan</button></form>`
+      )}</select> Budget ₹ (incl GST, optional) <input name="budget" type="number" step="0.01" min="1"> <button>Prepare draft plan</button></form></section>`
     : ''
 }
-<h2>Products${status ? ` (${esc(status)})` : ''}</h2>
+<section class="tile full"><h2>Products${status ? ` (${esc(status)})` : ''}</h2>
 ${table(items, [
   ['Product', (i) => link('/forecast/' + i.product.id, `${i.product.sku} ${i.product.name}`), true],
-  ['Status', (i) => i.status],
+  ['Status', (i) => restockBadge(i.status), true],
   ['Stock', (i) => `${i.stock} ${i.product.unit}`],
   ['On order', (i) => i.onOrder],
   ['Per day', (i) => i.dailyDemand.toFixed(2)],
@@ -1649,7 +1792,8 @@ ${table(items, [
   ['Suggest', (i) => i.suggestedQuantity],
   ['Supplier', (i) => i.supplier?.name],
   ['Why', (i) => i.reasons.join(' ')],
-])}`);
+])}</section>
+</div>`);
   onSubmit('#plan', async (fd) => {
     const res = await api('/restock/plans', {
       method: 'POST',
@@ -1667,54 +1811,61 @@ async function forecastPage([id]) {
   const { forecast: f } = await api(`/forecast/products/${id}`);
   const i = f.item;
   show(`<h1>Forecast: ${esc(i.product.name)}</h1>
-<p>${link('/products/' + id, 'Product page')} ${link('/restock', 'Smart restock')}</p>
-${fields([
-  ['Status', i.status],
-  [
-    'Method',
-    `${f.model.method} (alpha ${f.model.alpha}, beta ${f.model.beta}, gamma ${f.model.gamma}, ${f.model.historyDays} days of history)`,
-  ],
-  ['Stock', `${i.stock} ${i.product.unit}`],
-  ['On order', i.onOrder],
-  ['Expected sales per day', i.dailyDemand.toFixed(2)],
-  ['Days until stock-out', i.daysUntilStockout ?? '-'],
-  ['Lead time demand', i.leadTimeDemand.toFixed(1)],
-  ['Safety stock', i.safetyStock.toFixed(1)],
-  ['Reorder point', i.reorderPoint.toFixed(1)],
-  ['Suggested order', i.suggestedQuantity],
-  ['Supplier', i.supplier ? `${i.supplier.name} (${i.supplier.leadTimeDays} days)` : ''],
-  [
-    'Festival',
-    i.festival
-      ? `${i.festival.name} in ${i.festival.inDays} days, x${i.festival.uplift.toFixed(2)}`
-      : '',
-  ],
-  ['Why', i.reasons.join(' ')],
-])}
-<h2>Next 4 weeks</h2>
+<div class="actions">${link('/products/' + id, 'Product page')} ${link('/restock', 'Smart restock')}</div>
+<div class="bento">
+  <div class="stat hero"><span class="label">Days until stock-out</span><strong>${i.daysUntilStockout ?? '-'}</strong><small>${restockBadge(i.status)}</small></div>
+  <div class="stat"><span class="label">In stock</span><strong>${esc(i.stock)} ${esc(i.product.unit)}</strong></div>
+  <div class="stat"><span class="label">Sales per day</span><strong>${i.dailyDemand.toFixed(2)}</strong></div>
+  <div class="stat"><span class="label">Suggested order</span><strong>${esc(i.suggestedQuantity)}</strong></div>
+  <div class="stat"><span class="label">Reorder point</span><strong>${i.reorderPoint.toFixed(1)}</strong></div>
+<section class="tile wide"><h2>Details</h2>${fields([
+    ['Status', i.status],
+    [
+      'Method',
+      `${f.model.method} (alpha ${f.model.alpha}, beta ${f.model.beta}, gamma ${f.model.gamma}, ${f.model.historyDays} days of history)`,
+    ],
+    ['Stock', `${i.stock} ${i.product.unit}`],
+    ['On order', i.onOrder],
+    ['Expected sales per day', i.dailyDemand.toFixed(2)],
+    ['Days until stock-out', i.daysUntilStockout ?? '-'],
+    ['Lead time demand', i.leadTimeDemand.toFixed(1)],
+    ['Safety stock', i.safetyStock.toFixed(1)],
+    ['Reorder point', i.reorderPoint.toFixed(1)],
+    ['Suggested order', i.suggestedQuantity],
+    ['Supplier', i.supplier ? `${i.supplier.name} (${i.supplier.leadTimeDays} days)` : ''],
+    [
+      'Festival',
+      i.festival
+        ? `${i.festival.name} in ${i.festival.inDays} days, x${i.festival.uplift.toFixed(2)}`
+        : '',
+    ],
+    ['Why', i.reasons.join(' ')],
+  ])}</section>
+<section class="tile wide"><h2>Next 4 weeks</h2>
 ${table(f.forecast, [
   ['Date', (d) => d.date],
   ['Expected', (d) => d.expected.toFixed(1)],
   ['Low (80%)', (d) => d.low.toFixed(1)],
   ['High (80%)', (d) => d.high.toFixed(1)],
   ['Festival', (d) => d.festival],
-])}
-<h2>Last 8 weeks of sales</h2>
+])}</section>
+<section class="tile full"><h2>Last 8 weeks of sales</h2>
 ${table(f.history, [
   ['Date', (d) => d.date],
   ['Sold', (d) => d.quantity],
   ['Ran out', (d) => (d.stockedOut ? 'yes' : '')],
-])}`);
+])}</section>
+</div>`);
 }
 
 async function plansPage(_m, q) {
   const res = await api(`/restock/plans?${q}`);
   show(`<h1>Restock plans</h1>
-<p>${link('/restock', 'Smart restock')}</p>
+<div class="actions">${link('/restock', 'Smart restock')}</div>
 ${filterForm('/restock/plans', q, `Status <select name="status">${options(RESTOCK_PLAN_STATUSES, q.get('status'), 'any')}</select>`)}
 ${table(res.data, [
   ['Plan', (p) => link('/restock/plans/' + p.id, p.planNumber), true],
-  ['Status', (p) => p.status],
+  ['Status', (p) => planBadge(p.status), true],
   ['Source', (p) => p.source],
   ['Items', (p) => p.itemCount],
   ['Suppliers', (p) => p.supplierCount],
@@ -1732,6 +1883,12 @@ async function planPage([id]) {
   const editable = p.status === 'draft' && can('purchases:manage');
   const all = p.groups.flatMap((g) => g.items);
   show(`<h1>Restock plan ${esc(p.planNumber)}</h1>
+<p>${planBadge(p.status)}</p>
+<div class="bento">
+  <div class="stat hero"><span class="label">Total (incl GST)</span><strong>${rs(p.total)}</strong><small>Budget: ${p.budget ? rs(p.budget) : 'none'}</small></div>
+  <div class="stat"><span class="label">Products</span><strong>${all.length}</strong></div>
+  <div class="stat"><span class="label">Suppliers</span><strong>${p.groups.length}</strong></div>
+</div>
 ${fields([
   ['Status', p.status],
   ['Source', p.source],
@@ -1768,7 +1925,7 @@ ${table(g.items, [
   ['Unit cost', (i) => rs(i.unitCost)],
   ['Total', (i) => rs(i.total)],
 ])}
-<p>Supplier total ${rs(g.total)}</p>`,
+<p class="sub">Supplier total <b>${rs(g.total)}</b></p>`,
   )
   .join('')}
 ${editable ? '<button>Save quantities</button>' : ''}
@@ -1781,7 +1938,7 @@ ${
       ])}`
     : ''
 }
-${editable ? '<p><button id="confirm">Confirm: place purchase orders</button> <button id="cancel">Cancel plan</button></p>' : ''}`);
+${editable ? '<div class="actions"><button id="confirm" class="charge">Confirm: place purchase orders</button> <button id="cancel" class="danger">Cancel plan</button></div>' : ''}`);
   const save = (items) => api(`/restock/plans/${id}`, { method: 'PATCH', body: { items } });
   onSubmit('#plan-edit', async (fd) => {
     await save(
@@ -1838,15 +1995,15 @@ async function assistantPage() {
       ? chat
           .map(
             (m) =>
-              `<p><b>${m.role === 'user' ? 'You' : 'Assistant'}:</b></p><p>${esc(m.content).replace(/\n/g, '<br>')}</p>${m.plan ? `<p>Plan: ${link('/restock/plans/' + m.plan.id, m.plan.planNumber)} (review and confirm it there)</p>` : ''}${m.tools?.length ? `<p><small>tools: ${esc(m.tools.join(', '))}</small></p>` : ''}`,
+              `<div class="bubble ${m.role === 'user' ? 'me' : 'bot'}"><b>${m.role === 'user' ? 'You' : 'Assistant'}</b><p>${esc(m.content).replace(/\n/g, '<br>')}</p>${m.plan ? `<p>Plan: ${link('/restock/plans/' + m.plan.id, m.plan.planNumber)} (review and confirm it there)</p>` : ''}${m.tools?.length ? `<small>tools: ${esc(m.tools.join(', '))}</small>` : ''}</div>`,
           )
-          .join('<hr>')
-      : '<p>Ask about sales, stock, GST or restocking.</p>';
+          .join('')
+      : '<p class="sub">Ask about sales, stock, GST or restocking.</p>';
   };
   show(`<h1>Assistant</h1>
-<p>Model: ${esc(status.model)} <button id="reset">New conversation</button></p>
+<p class="sub">Model: ${esc(status.model)} <button id="reset" class="secondary small">New conversation</button></p>
 <div id="log"></div>
-<form id="ask"><textarea name="q" rows="3" cols="60" required></textarea><br><button>Send</button></form>`);
+<form id="ask" class="chat-form"><textarea name="q" rows="3" required placeholder="Ask something..."></textarea><button>Send</button></form>`);
   render();
   onClick('#reset', () => {
     chat.length = 0;
@@ -1896,12 +2053,12 @@ ${table(res.data, [
   [
     '',
     (u) =>
-      `<button data-rename="${u.id}">rename</button> <button data-reset="${u.id}">reset password</button>`,
+      `<button data-rename="${u.id}" class="secondary small">rename</button> <button data-reset="${u.id}" class="danger small">reset password</button>`,
     true,
   ],
 ])}
 <h2>Add user</h2>
-<form id="user">Name <input name="name" required> Email <input name="email" type="email" required> Role <select name="role">${options(ROLES, 'cashier')}</select> Password <input name="password" type="password" required> <button>Add</button></form>`);
+<form id="user" class="inline-form card">Name <input name="name" required> Email <input name="email" type="email" required> Role <select name="role">${options(ROLES, 'cashier')}</select> Password <input name="password" type="password" required> <button>Add</button></form>`);
   bindFilters('/users');
   const patch = async (id, body) => {
     await api(`/users/${id}`, { method: 'PATCH', body });
@@ -1945,7 +2102,7 @@ ${fields([
   ['Role', user.role],
 ])}
 <h2>Change password</h2>
-<form id="pw">
+<form id="pw" class="form">
 <p>Current <input type="password" name="currentPassword" required></p>
 <p>New <input type="password" name="newPassword" required></p>
 <button>Change password</button>
@@ -1999,11 +2156,19 @@ const NAV = [
 ];
 
 function renderNav() {
+  const here = location.hash.slice(1).split('?')[0];
+  const isHere = (path) => {
+    const top = '/' + path.split('/')[1];
+    return here === path || here === top || here.startsWith(top + '/');
+  };
   $('#nav').innerHTML = `<p>${NAV.filter(([, , p]) => !p || can(p))
-    .map(([path, label]) => link(path, label))
+    .map(
+      ([path, label]) =>
+        `<a href="#${esc(path)}"${isHere(path) ? ' class="current"' : ''}>${esc(label)}</a>`,
+    )
     .join(
-      ' | ',
-    )} | <a href="#/logout">Sign out</a></p><p>Signed in as ${esc(user.name)} (${esc(user.role)})</p><hr>`;
+      '',
+    )}<a href="#/logout" class="signout">Sign out</a></p><p>Signed in as ${esc(user.name)} (${esc(user.role)})</p><hr>`;
 }
 
 const ID = '([a-f0-9]{24})';
@@ -2048,6 +2213,7 @@ async function route() {
   say(flash ?? '');
   flash = null;
   if (path === '/login') return loginPage();
+  if (path === '/welcome') return welcomePage();
   if (!user) {
     try {
       await refreshOnce();
@@ -2075,3 +2241,26 @@ async function route() {
 
 window.addEventListener('hashchange', route);
 route();
+
+// 3D tilt: stat cards, alert box and the login card lean toward the mouse.
+if (
+  !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+  matchMedia('(hover: hover)').matches
+) {
+  const TILT = '.stat, .alert-box, .auth-shell';
+  document.addEventListener('pointermove', (e) => {
+    const el = e.target.closest?.(TILT);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty('--ry', `${(x * 10).toFixed(1)}deg`);
+    el.style.setProperty('--rx', `${(-y * 10).toFixed(1)}deg`);
+  });
+  document.addEventListener('pointerout', (e) => {
+    const el = e.target.closest?.(TILT);
+    if (!el) return;
+    el.style.removeProperty('--rx');
+    el.style.removeProperty('--ry');
+  });
+}
