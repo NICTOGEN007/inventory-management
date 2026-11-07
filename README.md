@@ -3,13 +3,12 @@
 A web application for retail stores to manage products, stock, purchases and sales, with
 GST-compliant invoicing, AI demand forecasting and an AI assistant.
 
-Built with the **MERN** stack in TypeScript: MongoDB, Express, React and Node.js.
+Built in TypeScript with MongoDB, Express and Node.js; the frontend is deliberately bare HTML + vanilla JS.
 
 > **Status:** complete (all 10 steps of [the plan](docs/PLAN.md)): catalogue, stock ledger,
 > purchasing, point of sale with GST invoices, returns with credit notes, customers, dashboard and
 > reports, Smart Restock forecasting with owner-confirmed restock plans, and a Gemini assistant.
-> Covered by 360 unit, API and component tests and 10 end-to-end browser tests, run in CI on every
-> push.
+> Covered by unit and API tests, run in CI on every push.
 
 ## Features
 
@@ -45,12 +44,12 @@ More in [docs/images/screens](docs/images/screens).
 
 | Layer    | Technology                                                              |
 | -------- | ----------------------------------------------------------------------- |
-| Frontend | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query            |
+| Frontend | Plain HTML + vanilla JS (no CSS), served by Vite                        |
 | Backend  | Node.js 22, Express 5, Zod, Pino                                        |
 | Database | MongoDB 8 (replica set, for transactions) with Mongoose                 |
 | Shared   | `@ims/shared`: types, constants, GST and money logic used by both sides |
 | AI       | Holt-Winters forecasting (in `@ims/shared`), Google Gemini (optional)   |
-| Tooling  | TypeScript (strict), ESLint, Prettier, Vitest, Supertest, Playwright    |
+| Tooling  | TypeScript (strict), ESLint, Prettier, Vitest, Supertest                |
 | DevOps   | Docker Compose, GitHub Actions CI                                       |
 
 ## Project structure
@@ -70,16 +69,11 @@ More in [docs/images/screens](docs/images/screens).
 │   │   │   ├── setup/       # first-run setup for a real shop
 │   │   │   └── utils/       # logger, errors, passwords
 │   │   └── test/
-│   └── web/            # React frontend
-│       ├── src/
-│       │   ├── auth/        # session handling, route guards
-│       │   ├── components/  # layout and UI building blocks
-│       │   ├── lib/         # API client, theme
-│       │   └── pages/
-│       └── test/
+│   └── web/            # bare frontend: plain HTML + one vanilla JS file, no styling
+│       ├── index.html
+│       └── src/app.js
 ├── packages/
 │   └── shared/         # code shared by api and web
-├── e2e/                # end-to-end browser tests (Playwright)
 ├── deploy/             # production overrides: HTTPS with Caddy
 ├── docs/               # requirements, diagrams, API, deployment, report
 ├── docker-compose.yml
@@ -142,8 +136,7 @@ Run from the repository root:
 | ------------------- | ---------------------------------------------- |
 | `npm run dev`       | Start API and web in watch mode                |
 | `npm run build`     | Production build of all packages               |
-| `npm test`          | Run all unit, API and component tests          |
-| `npm run test:e2e`  | End-to-end tests in a real browser             |
+| `npm test`          | Run all unit and API tests                     |
 | `npm run lint`      | Lint all code                                  |
 | `npm run typecheck` | Type-check all packages                        |
 | `npm run format`    | Format all files with Prettier                 |
@@ -158,10 +151,6 @@ API tests run against a real, in-memory MongoDB replica set
 transactions are tested for real. The first run downloads a MongoDB binary (about 100 MB, cached
 afterwards). Without internet access, point it at an installed `mongod` instead:
 `MONGOMS_SYSTEM_BINARY=/path/to/mongod npm test`.
-
-End-to-end tests (`npm run test:e2e`) start their own in-memory database with four months of demo
-data, the API and the web app, then drive Chromium through sign-in, billing, returns, purchasing,
-restocking and reports. Install the browser once with `npx playwright install chromium`.
 
 ## Environment variables (API)
 
