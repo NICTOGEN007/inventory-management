@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Start Inventory
+Comment=Start StockSmart (database, API and website)
+Exec=/home/secure/Documents/projects/inventory-management-2/start.sh
+Path=/home/secure/Documents/projects/inventory-management-2
+Terminal=true
+Icon=utilities-terminal

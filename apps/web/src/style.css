@@ -368,7 +368,7 @@ a.btn:hover,
 /* ---- Point of sale ---- */
 .pos {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -460,9 +460,16 @@ button.small {
   flex: 1;
   min-width: 90px;
 }
-.pay-form {
+.pos-right .pay-form {
   flex-direction: column;
   align-items: stretch;
+}
+.pay-form p input {
+  width: 0;
+  min-width: 0;
+}
+#cust {
+  min-width: 12em;
 }
 .pay-form p {
   flex-wrap: nowrap;
@@ -471,6 +478,7 @@ button.small {
 .pay-form p input[name='card'],
 .pay-form p input[name='upi'],
 .pay-form p input[name='notes'] {
+  flex: 2;
   min-width: 80px;
 }
 .quick {
@@ -1192,6 +1200,10 @@ textarea {
   box-sizing: border-box;
   height: 40px;
   padding: 0 40px 0 40px;
+}
+/* The id outranks the themes' general input:not(...) rule, which would reset this padding */
+#login .field input {
+  padding: 0 44px 0 44px;
 }
 #login .eye {
   position: absolute;
