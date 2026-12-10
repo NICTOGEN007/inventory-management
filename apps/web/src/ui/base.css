@@ -1,0 +1,123 @@
+/* Reset and typography. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transition:
+    color var(--dur) ease,
+    background-color var(--dur) ease;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  font-weight: 650;
+  margin: 0 0 0.5em;
+}
+
+h1 {
+  font-size: clamp(1.65rem, 1.3rem + 1vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-bottom: 6px;
+  font-variation-settings: 'opsz' 96;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin-top: 1.4em;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+p {
+  margin: 0.6em 0;
+}
+
+b,
+strong {
+  font-weight: 650;
+}
+
+small {
+  font-size: 0.82em;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 20px 0;
+}
+
+img,
+svg {
+  vertical-align: middle;
+}
+
+/* Money and counts line up in columns. */
+td,
+.stat strong,
+.tnum,
+.bill-total,
+.grand {
+  font-variant-numeric: tabular-nums;
+}
+
+code,
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* Visible focus for keyboard users everywhere. */
+:focus-visible {
+  outline: 2px solid var(--marigold);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Scrollbars that don't shout. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}

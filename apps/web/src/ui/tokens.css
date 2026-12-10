@@ -1,0 +1,197 @@
+/* Design tokens: "ledger and marigold".
+   Peacock teal for actions, marigold as the one warm highlight, petrol ink
+   instead of black, grey-green ledger paper for the light theme, sindoor
+   red for problems. Dark is the default; [data-theme='light'] swaps it.
+   index.html sets data-theme before first paint. */
+
+:root {
+  --font:
+    'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Radii by role, not one size for everything. */
+  --r-xs: 6px; /* small buttons, inputs inside tables */
+  --r-sm: 8px; /* buttons, inputs, nav items */
+  --r: 10px; /* tables, small panels */
+  --r-lg: 12px; /* cards */
+  --r-xl: 18px; /* hero panel, login, receipt */
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 150ms;
+  --dur: 240ms;
+  --dur-slow: 480ms;
+
+  --sidebar-w: 256px;
+  --rail-w: 72px;
+
+  /* Fixed brand colours, the same in both themes. */
+  --marigold: #f0a93a;
+  --marigold-ink: #2a1a02;
+  --peacock-ink: #0f3d3b;
+}
+
+/* ---------------------------------------------------------------- dark */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #11262a;
+  --bg-elev: #163035;
+  --surface: #173136;
+  --surface-solid: #1a363b;
+  --surface-2: #1c3a40;
+  --surface-hover: rgba(214, 236, 230, 0.06);
+  --sidebar-bg: rgba(14, 33, 37, 0.82);
+  --toast-bg: rgba(26, 54, 59, 0.94);
+  --input-bg: #13292d;
+  --th-bg: transparent;
+  --row-hover: rgba(214, 236, 230, 0.04);
+
+  --border: rgba(214, 236, 230, 0.09);
+  --border-strong: rgba(214, 236, 230, 0.17);
+
+  --text: #e6efec;
+  --text-2: #b3c6c1;
+  --muted: #86a09b;
+
+  --accent: #3fbfaa;
+  --accent-strong: #5fd6c2;
+  --accent-hover: #55cdb9;
+  --accent-soft: rgba(63, 191, 170, 0.12);
+  --accent-shadow: rgba(0, 0, 0, 0.45);
+  --link: #6fd8c6;
+  --on-accent: #062421;
+  --highlight: var(--marigold);
+
+  --grad: var(--accent);
+
+  --hero-bg: #0d3533;
+  --hero-fg: #e9f3f0;
+  --hero-num: #f5b54a;
+  --hero-rule: rgba(233, 243, 240, 0.07);
+
+  --ok: #7fd394;
+  --ok-bg: rgba(127, 211, 148, 0.12);
+  --ok-border: rgba(127, 211, 148, 0.28);
+  --warn: #f2b24c;
+  --warn-bg: rgba(242, 178, 76, 0.12);
+  --warn-border: rgba(242, 178, 76, 0.3);
+  --danger: #f2806e;
+  --danger-bg: rgba(242, 128, 110, 0.12);
+  --danger-border: rgba(242, 128, 110, 0.3);
+  --danger-solid: #c9432f;
+  --info: #8ebfee;
+  --info-bg: rgba(142, 191, 238, 0.12);
+  --info-border: rgba(142, 191, 238, 0.28);
+
+  --shadow-sm: 0 1px 2px rgba(3, 14, 16, 0.35);
+  --shadow-md: 0 8px 24px -10px rgba(3, 14, 16, 0.6), 0 2px 4px rgba(3, 14, 16, 0.25);
+  --shadow-lg: 0 22px 50px -20px rgba(3, 14, 16, 0.75), 0 6px 14px -6px rgba(3, 14, 16, 0.4);
+  --ring: 0 0 0 3px rgba(240, 169, 58, 0.45);
+
+  --spot: rgba(230, 239, 236, 0.05);
+  --spot-border: rgba(240, 169, 58, 0.55);
+
+  /* Payment methods (validated for CVD and contrast on the dark surface). */
+  --pay-cash: #2aa894;
+  --pay-upi: #cf8a14;
+  --pay-card: #6290e2;
+  --pay-cash-ink: #06201d;
+  --pay-upi-ink: #241500;
+  --pay-card-ink: #071a33;
+  --chart-bar: #3fbfaa;
+  --chart-bar-hover: #6fd8c6;
+  --chart-grid: rgba(214, 236, 230, 0.08);
+
+  --pool-1: rgba(63, 191, 170, 0.16);
+  --pool-2: rgba(240, 169, 58, 0.09);
+  --pool-3: rgba(31, 98, 112, 0.35);
+  --rule-line: rgba(214, 236, 230, 0.045);
+  --margin-line: rgba(242, 128, 110, 0.12);
+  --cursor-glow: rgba(240, 169, 58, 0.06);
+  --noise-opacity: 0.04;
+}
+
+/* --------------------------------------------------------------- light */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #eef2ef;
+  --bg-elev: #ffffff;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-2: #f5f8f6;
+  --surface-hover: rgba(17, 38, 42, 0.045);
+  --sidebar-bg: rgba(248, 250, 248, 0.86);
+  --toast-bg: rgba(255, 255, 255, 0.96);
+  --input-bg: #ffffff;
+  --th-bg: transparent;
+  --row-hover: rgba(11, 110, 99, 0.04);
+
+  --border: rgba(17, 38, 42, 0.1);
+  --border-strong: rgba(17, 38, 42, 0.18);
+
+  --text: #11262a;
+  --text-2: #3b5357;
+  --muted: #5f7579;
+
+  --accent: #0b6e63;
+  --accent-strong: #095c53;
+  --accent-hover: #095f55;
+  --accent-soft: rgba(11, 110, 99, 0.08);
+  --accent-shadow: rgba(11, 60, 55, 0.25);
+  --link: #0b6e63;
+  --on-accent: #ffffff;
+  --highlight: #c77e06;
+
+  --grad: var(--accent);
+
+  --hero-bg: var(--peacock-ink);
+  --hero-fg: #eef6f3;
+  --hero-num: #f5b54a;
+  --hero-rule: rgba(238, 246, 243, 0.08);
+
+  --ok: #1f7a3a;
+  --ok-bg: rgba(31, 122, 58, 0.09);
+  --ok-border: rgba(31, 122, 58, 0.25);
+  --warn: #9a5c00;
+  --warn-bg: rgba(240, 169, 58, 0.16);
+  --warn-border: rgba(199, 126, 6, 0.35);
+  --danger: #b8321c;
+  --danger-bg: rgba(194, 54, 31, 0.08);
+  --danger-border: rgba(194, 54, 31, 0.25);
+  --danger-solid: #c2361f;
+  --info: #2d5f9a;
+  --info-bg: rgba(45, 95, 154, 0.08);
+  --info-border: rgba(45, 95, 154, 0.25);
+
+  --shadow-sm: 0 1px 2px rgba(17, 38, 42, 0.06);
+  --shadow-md: 0 8px 22px -12px rgba(17, 38, 42, 0.2), 0 2px 4px rgba(17, 38, 42, 0.04);
+  --shadow-lg: 0 24px 48px -22px rgba(17, 38, 42, 0.28), 0 6px 14px -8px rgba(17, 38, 42, 0.1);
+  --ring: 0 0 0 3px rgba(240, 169, 58, 0.5);
+
+  --spot: rgba(11, 110, 99, 0.04);
+  --spot-border: rgba(199, 126, 6, 0.5);
+
+  /* Payment methods (validated for CVD and contrast on white). */
+  --pay-cash: #00897b;
+  --pay-upi: #e0951a;
+  --pay-card: #3a6fd0;
+  --pay-cash-ink: #ffffff;
+  --pay-upi-ink: #241500;
+  --pay-card-ink: #ffffff;
+  --chart-bar: #0b6e63;
+  --chart-bar-hover: #00897b;
+  --chart-grid: rgba(17, 38, 42, 0.08);
+
+  --pool-1: rgba(11, 110, 99, 0.1);
+  --pool-2: rgba(240, 169, 58, 0.12);
+  --pool-3: rgba(120, 170, 160, 0.16);
+  --rule-line: rgba(17, 38, 42, 0.05);
+  --margin-line: rgba(194, 54, 31, 0.12);
+  --cursor-glow: rgba(240, 169, 58, 0.08);
+  --noise-opacity: 0.03;
+}

@@ -1,0 +1,7 @@
+/* StockSmart design system. Colours and motion live in tokens.css. */
+@import './tokens.css';
+@import './base.css';
+@import './background.css';
+@import './layout.css';
+@import './components.css';
+@import './motion.css';

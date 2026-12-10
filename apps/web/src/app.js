@@ -1,4 +1,5 @@
-// Bare-bones frontend: plain HTML, no styling. Hash routes (#/products, #/sales/<id>, ...).
+// StockSmart web app: plain HTML + vanilla JS. Hash routes (#/products, #/sales/<id>, ...).
+// Look and motion live in src/ui (design tokens, components, effects).
 import {
   ADJUSTMENT_REASON_LABELS,
   GST_RATES,
@@ -13,6 +14,21 @@ import {
   calculateInvoiceTotals,
   calculateLine,
 } from '@ims/shared';
+import {
+  closeNav,
+  collapseButton,
+  enter,
+  isGroupClosed,
+  pageHead,
+  initEffects,
+  placeNavIndicator,
+  resetEnter,
+  reveal,
+  skeleton,
+  themeToggle,
+} from './ui/effects.js';
+import { ask } from './ui/dialog.js';
+import { icon } from './ui/icons.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -125,7 +141,14 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-const rs = (p) => (p == null ? '' : '₹' + (p / 100).toFixed(2));
+/** Money in paise -> "₹1,23,456.78" (Indian digit grouping). */
+const MONEY = new Intl.NumberFormat('en-IN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const rs = (p) => (p == null ? '' : '₹' + MONEY.format(p / 100));
+/** One GST figure instead of the CGST / SGST / IGST split. */
+const gst = (x) => (x.cgst ?? 0) + (x.sgst ?? 0) + (x.igst ?? 0);
 const rupeesValue = (p) => (p == null ? '' : (p / 100).toFixed(2));
 const toPaise = (v) => (v === '' || v == null ? undefined : Math.round(parseFloat(v) * 100));
 const num = (v) => (v === '' || v == null ? undefined : Number(v));
@@ -165,13 +188,13 @@ const newRef = () =>
 
 /** cols: [label, row => value, raw?]. Values are escaped unless raw is true. */
 function table(rows, cols, empty = 'Nothing here.') {
-  if (!rows?.length) return `<p>${esc(empty)}</p>`;
-  return `<table border="1" cellpadding="3"><tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join('')}</tr>${rows
+  if (!rows?.length) return `<p class="empty">${esc(empty)}</p>`;
+  return `<div class="table-wrap"><table><tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join('')}</tr>${rows
     .map(
       (r, i) =>
         `<tr>${cols.map((c) => `<td>${c[2] ? c[1](r, i) : esc(c[1](r, i))}</td>`).join('')}</tr>`,
     )
-    .join('')}</table>`;
+    .join('')}</table></div>`;
 }
 
 /** Two-column key/value table. */
@@ -201,14 +224,32 @@ const stateOptions = (selected, blank) =>
     blank,
   );
 
+/** Toast message. Successes fade after a few seconds; errors stay until clicked. */
+let sayTimer = 0;
 function say(text, isError = false) {
-  $('#msg').textContent = text ? (isError ? 'Error: ' : '') + text : '';
-  $('#msg').className = isError ? 'error' : '';
-  if (text) window.scrollTo(0, 0);
+  const msg = $('#msg');
+  clearTimeout(sayTimer);
+  msg.textContent = text ? (isError ? 'Error: ' : '') + text : '';
+  msg.className = isError ? 'error' : '';
+  if (!text) return;
+  void msg.offsetWidth; // restart the entrance animation
+  if (!isError) sayTimer = setTimeout(hideSay, 5000);
 }
+function hideSay() {
+  const msg = $('#msg');
+  if (!msg.textContent) return;
+  msg.classList.add('leaving');
+  sayTimer = setTimeout(() => {
+    msg.textContent = '';
+    msg.className = '';
+  }, 300);
+}
+$('#msg').addEventListener('click', hideSay);
 
 function show(html) {
   main.innerHTML = html;
+  pageHead(main);
+  enter(main, location.hash.split('?')[0]);
 }
 
 let flash = null;
@@ -267,7 +308,29 @@ function pager(res, base, q) {
     params.set('page', p);
     return base + '?' + params;
   };
-  return `<p>Page ${res.page} of ${pages} (${res.total} total) ${res.page > 1 ? link(at(res.page - 1), '< prev') : ''} ${res.page < pages ? link(at(res.page + 1), 'next >') : ''}</p>`;
+  const first = res.total ? (res.page - 1) * res.pageSize + 1 : 0;
+  const last = Math.min(res.total, res.page * res.pageSize);
+  const info = `<span class="pager-info">${res.total ? `Showing ${first}–${last} of ${res.total}` : 'No results'}</span>`;
+  if (pages <= 1) return `<nav class="pager" aria-label="Pages">${info}</nav>`;
+  // First, last, and the pages around the current one; gaps become "…".
+  const shown = [...new Set([1, pages, res.page - 1, res.page, res.page + 1])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
+  const items = [];
+  shown.forEach((n, i) => {
+    if (i && n - shown[i - 1] > 1)
+      items.push('<span class="pager-gap" aria-hidden="true">…</span>');
+    items.push(
+      n === res.page
+        ? `<span class="pager-page current" aria-current="page">${n}</span>`
+        : `<a class="pager-page" href="#${esc(at(n))}" aria-label="Page ${n}">${n}</a>`,
+    );
+  });
+  const step = (n, ok, label, ic) =>
+    ok
+      ? `<a class="pager-step" href="#${esc(at(n))}">${ic === 'prev' ? icon('prev', 16) : ''}<span>${label}</span>${ic === 'next' ? icon('next', 16) : ''}</a>`
+      : `<span class="pager-step disabled" aria-disabled="true">${ic === 'prev' ? icon('prev', 16) : ''}<span>${label}</span>${ic === 'next' ? icon('next', 16) : ''}</span>`;
+  return `<nav class="pager" aria-label="Pages">${info}<div class="pager-pages">${step(res.page - 1, res.page > 1, 'Previous', 'prev')}${items.join('')}${step(res.page + 1, res.page < pages, 'Next', 'next')}</div></nav>`;
 }
 
 const qp = (q, extra = {}) => {
@@ -334,67 +397,235 @@ function bindPicker(id, onPick) {
 // Pages
 
 // Public landing page (#/welcome): no login needed.
+const brand = () =>
+  `<a class="brand" href="#/welcome"><span class="brand-mark">${icon('logo', 18)}</span><span class="brand-name">StockSmart</span></a>`;
+
 async function welcomePage() {
   $('#nav').innerHTML = '';
-  const feature = (title, text) => `<div class="lp-card"><h3>${title}</h3><p>${text}</p></div>`;
+  const covers = [
+    [
+      'pos',
+      'Billing at the counter',
+      'Scan or search a product, take cash, card or UPI, and print a GST invoice.',
+    ],
+    [
+      'inventory',
+      'Stock that keeps itself current',
+      'Every sale, return and delivery updates the count. Adjustments are logged with a reason.',
+    ],
+    [
+      'purchases',
+      'Purchase orders',
+      'Order from suppliers, then receive the delivery into stock in one step.',
+    ],
+    [
+      'restock',
+      'Reorder suggestions',
+      'Forecasts from your own sales show what to buy, how much, and when.',
+    ],
+    ['reports', 'Reports', 'Sales, profit, GST and stock for any date range.'],
+    [
+      'assistant',
+      'Ask in plain words',
+      'The assistant answers questions about your shop and can draft a restock plan.',
+    ],
+  ];
+  const lines = [
+    ['Basmati rice 5kg', '1 × 620.00', '620.00'],
+    ['Toor dal 1kg', '2 × 142.00', '284.00'],
+    ['Sunflower oil 1L', '1 × 185.00', '185.00'],
+    ['Tea 250g', '1 × 220.00', '220.00'],
+  ];
+  const row = (a, b, small = '') =>
+    `<div class="rc-row"><span>${a}${small ? `<br><small>${small}</small>` : ''}</span><span>${b}</span></div>`;
   show(`<div class="lp">
-<header class="lp-bar"><strong>StockSmart</strong><a class="btn" href="#/login">Sign in</a></header>
-<section class="lp-hero">
-  <h1>Stock, sales and billing, all in one place</h1>
-  <p>Track products, ring up sales, order from suppliers and see what to restock next.</p>
-  <p><a class="btn" href="#/login">Get started</a></p>
-</section>
-<div class="lp-grid">
-  ${feature('Point of sale', 'Fast billing with GST handled for you.')}
-  ${feature('Inventory', 'See stock levels and low-stock alerts at a glance.')}
-  ${feature('Purchase orders', 'Order from suppliers and receive stock in one click.')}
-  ${feature('Smart restock', 'Forecasts tell you what to buy and when.')}
-  ${feature('Reports', 'Sales and profit reports you can read quickly.')}
-  ${feature('AI assistant', 'Ask questions about your shop in plain words.')}
+<header class="lp-bar">
+  ${brand()}
+  <div class="lp-bar-right">${themeToggle()}<a class="btn" href="#/login">Sign in</a></div>
+</header>
+
+<div class="lp-hero">
+  <div class="lp-hero-copy">
+    <h1>Know what's on the shelf before the customer asks.</h1>
+    <p class="lead">StockSmart bills at the counter with GST worked out, takes stock off the shelf as each sale goes through, and tells you what to reorder before you run out.</p>
+    <div class="lp-cta">
+      <a class="btn btn-lg" href="#/login">Sign in</a>
+      <button type="button" class="secondary btn-lg" id="see-covers">See what it covers</button>
+    </div>
+    <ul class="lp-facts">
+      <li><strong>GST invoices</strong>tax worked out on every bill</li>
+      <li><strong>Cash, card, UPI</strong>split on one bill</li>
+      <li><strong>Three roles</strong>admin, manager, cashier</li>
+    </ul>
+  </div>
+  <div class="till" aria-hidden="true">
+    <div class="till-slot"></div>
+    <div class="receipt-clip"><div class="receipt-shadow"><div class="receipt">
+      <div class="rc-head"><strong>Sharma General Store</strong><small>Andheri East, Mumbai</small><small>Tax invoice INV-2026-01842</small></div>
+      <div class="rc-lines">${lines.map(([n, q, a]) => row(n, a, q)).join('')}</div>
+      <div class="rc-tax">${row('Taxable value', '1,246.67')}${row('GST 5%', '62.33')}</div>
+      <div class="rc-total"><span>Total</span><span>₹1,309.00</span></div>
+      <div class="rc-foot"><span class="rc-paid">PAID BY UPI</span><br>Thank you, visit again</div>
+    </div></div></div>
+    <div class="stock-note"><span class="lp-icon">${icon('inventory', 18)}</span><span><strong>Toor dal 1kg</strong><small><s>24</s> <b>22</b> left on the shelf</small></span></div>
+  </div>
 </div>
-<footer class="lp-foot">StockSmart &copy; 2026</footer>
+
+<div class="lp-covers" id="covers">
+  <div class="lp-covers-head">
+    <h2>What StockSmart covers</h2>
+    <p>One login for the counter, the stockroom and the back office. Each person sees only what their role allows.</p>
+  </div>
+  <ul class="covers reveal">
+    ${covers.map(([ic, title, text]) => `<li><span class="lp-icon">${icon(ic, 20)}</span><div><h3>${title}</h3><p>${text}</p></div></li>`).join('')}
+  </ul>
+</div>
+
+<footer class="lp-foot"><span>StockSmart &copy; 2026</span><a href="#/login">Sign in</a></footer>
 </div>`);
+  $('#see-covers').addEventListener('click', () =>
+    $('#covers').scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  );
+  reveal(main);
 }
 
 async function loginPage() {
   $('#nav').innerHTML = '';
-  const icon = (d) =>
-    `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
-  const MAIL =
-    'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z';
-  const LOCK =
-    'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z';
-  const EYE =
-    'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z';
   show(`<div class="auth">
+<div class="auth-top">${brand()}${themeToggle()}</div>
 <div class="auth-shell">
   <div class="auth-inner">
-    <p class="auth-brand">StockSmart</p>
-    <h1>Welcome back</h1>
-    <p class="sub">Sign in to manage your stock, sales and purchases.</p>
+    <h1>Sign in</h1>
+    <p class="sub">Use the account your admin set up for you.</p>
     <form id="login">
-      <div class="field">${icon(MAIL)}<input name="email" type="email" placeholder="Email" required autocomplete="username"></div>
-      <div class="field">${icon(LOCK)}<input name="password" type="password" placeholder="Password" required autocomplete="current-password"><button type="button" id="toggle-pw" class="eye" aria-label="Show or hide password">${icon(EYE)}</button></div>
+      <div class="field">${icon('mail', 17)}<input name="email" type="email" placeholder="Email" required autocomplete="username"></div>
+      <div class="field">${icon('lock', 17)}<input name="password" type="password" placeholder="Password" required autocomplete="current-password"><button type="button" id="toggle-pw" class="eye" aria-label="Show or hide password">${icon('eye', 17)}</button></div>
       <button class="auth-submit">Sign in</button>
     </form>
   </div>
-  <p class="auth-foot">New here? Ask an admin to create your account.</p>
+  <p class="auth-foot">No account yet? Ask your shop admin to create one.</p>
 </div>
 </div>`);
   $('#toggle-pw').addEventListener('click', () => {
     const pw = $('#login [name=password]');
     pw.type = pw.type === 'password' ? 'text' : 'password';
   });
-  onSubmit('#login', async (fd) => {
-    const res = await api('/auth/login', { method: 'POST', body: fd });
-    token = res.accessToken;
-    user = res.user;
-    go('/');
+  onSubmit('#login', async (fd, form) => {
+    const btn = form.querySelector('.auth-submit');
+    btn.classList.add('is-loading');
+    try {
+      const res = await api('/auth/login', { method: 'POST', body: fd });
+      token = res.accessToken;
+      user = res.user;
+      go('/');
+    } finally {
+      btn.classList.remove('is-loading');
+    }
   });
 }
 
 function home() {
   go(can('reports:read') ? '/dashboard' : can('sales:create') ? '/pos' : '/products');
+}
+
+/** "▲ 13.6% vs ₹4,24,435.00": change against the previous period. upGood
+ *  says whether a rise is good news (null = neither), which picks the colour. */
+function delta(cur, prev, upGood, money) {
+  const was = money ? rs(prev) : String(prev);
+  if (!prev || Math.abs(((cur - prev) / Math.abs(prev)) * 100) < 0.05) {
+    const text = !prev && cur ? 'New this period' : 'No change';
+    return `<small class="delta flat"><span class="delta-chip">${text}</span> vs ${esc(was)}</small>`;
+  }
+  const pct = ((cur - prev) / Math.abs(prev)) * 100;
+  const up = pct > 0;
+  const tone = upGood === null ? 'flat' : up === upGood ? 'good' : 'bad';
+  return `<small class="delta ${tone}"><span class="delta-chip"><span aria-hidden="true">${up ? '▲' : '▼'}</span><span class="sr-only">${up ? 'Up' : 'Down'}</span> ${Math.abs(pct).toFixed(1)}%</span> vs ${esc(was)}</small>`;
+}
+
+const COMPACT = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
+const localDate = (s) => new Date(s + 'T00:00');
+const shortDay = (s) =>
+  localDate(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const longDay = (s) =>
+  localDate(s).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+/** 1, 2, 2.5 or 5 times a power of ten: clean axis steps. */
+function niceStep(x) {
+  if (!(x > 0)) return 1;
+  const e = 10 ** Math.floor(Math.log10(x));
+  const f = x / e;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
+}
+
+/** Column chart of net sales per day, single series, with hover tooltips. */
+function salesChart(daily) {
+  if (!daily.length) return '<p class="empty">No sales in this period.</p>';
+  const vals = daily.map((r) => r.netSales / 100);
+  const max = Math.max(...vals, 0);
+  const step = niceStep(max / 4);
+  const top = Math.max(step, Math.ceil(max / step) * step);
+  const ticks = [];
+  for (let v = 0; v <= top + step / 1000; v += step) ticks.push(v);
+  const peak = vals.indexOf(max);
+  const every = Math.ceil(daily.length / 8);
+  const cols = daily
+    .map((r, i) => {
+      const h = (Math.max(0, vals[i]) / top) * 100;
+      const sub = `${rs(r.netSales)} net sales, ${r.bills} bills`;
+      return `<div class="col${i === peak && max > 0 ? ' peak' : ''}" tabindex="0" data-tip="${esc(longDay(r.date))}" data-tip-sub="${esc(sub)}" aria-label="${esc(`${longDay(r.date)}: ${sub}`)}"><i style="height:${h.toFixed(2)}%;--n:${i}">${i === peak && max > 0 ? `<b>₹${COMPACT.format(max)}</b>` : ''}</i></div>`;
+    })
+    .join('');
+  const xs = daily
+    .map((r, i) => {
+      const k = (daily.length - 1 - i) / every;
+      // Every other label is dropped on narrow screens.
+      return `<span${k % 2 ? ' class="alt"' : ''}>${Number.isInteger(k) ? esc(shortDay(r.date)) : ''}</span>`;
+    })
+    .join('');
+  return `<div class="chart" role="group" aria-label="Net sales by day">
+<div class="chart-plot">
+  <div class="chart-grid" aria-hidden="true">${ticks.map((v) => `<div class="gl" style="bottom:${((v / top) * 100).toFixed(2)}%"><span>₹${COMPACT.format(v)}</span></div>`).join('')}</div>
+  <div class="chart-cols">${cols}</div>
+</div>
+<div class="chart-x" aria-hidden="true">${xs}</div>
+</div>`;
+}
+
+const PAY_ORDER = ['cash', 'upi', 'card'];
+const PAY_NAME = { cash: 'Cash', upi: 'UPI', card: 'Card' };
+
+/** One bar split by payment method, with a legend that carries the amounts. */
+function paymentSplit(payments) {
+  const total = payments.reduce((n, r) => n + r.amount, 0);
+  if (!total) return '<p class="empty">No payments in this period.</p>';
+  const rank = (m) => (PAY_ORDER.includes(m) ? PAY_ORDER.indexOf(m) : PAY_ORDER.length);
+  const rows = [...payments].sort((a, b) => rank(a.method) - rank(b.method));
+  const name = (m) => PAY_NAME[m] ?? m;
+  const kind = (m) => (PAY_ORDER.includes(m) ? m : 'other');
+  const pct = (a) => {
+    const v = (a / total) * 100;
+    return v.toFixed(v < 10 ? 1 : 0) + '%';
+  };
+  const segs = rows
+    .filter((r) => r.amount > 0)
+    .map((r) => {
+      const share = (r.amount / total) * 100;
+      const sub = `${rs(r.amount)} (${pct(r.amount)}), ${r.bills} bills`;
+      return `<div class="seg pay-${kind(r.method)}" style="flex-grow:${share.toFixed(3)}" tabindex="0" data-tip="${esc(name(r.method))}" data-tip-sub="${esc(sub)}" aria-label="${esc(`${name(r.method)}: ${sub}`)}">${share >= 12 ? `<span>${pct(r.amount)}</span>` : ''}</div>`;
+    })
+    .join('');
+  const legend = rows
+    .map(
+      (r) =>
+        `<li><i class="sw pay-${kind(r.method)}" aria-hidden="true"></i><span class="lg-name">${esc(name(r.method))}</span><span class="lg-amt">${rs(r.amount)}</span><span class="lg-bills">${r.bills} bills</span></li>`,
+    )
+    .join('');
+  return `<div class="split" role="group" aria-label="Takings by payment method">${segs}</div><ul class="split-legend">${legend}</ul>`;
 }
 
 async function dashboardPage(_m, q) {
@@ -403,25 +634,26 @@ async function dashboardPage(_m, q) {
   const t = d.totals;
   const p = d.previousTotals;
   const alerts = can('forecast:read') ? (await api('/restock/alerts')).alerts : null;
+  // [label, now, before, money?, is a rise good news?]
   const totalsRows = [
-    ['Bills', t.bills, p.bills, false],
-    ['Gross sales', t.grossSales, p.grossSales, true],
-    ['Refunds', t.refunds, p.refunds, true],
-    ['Net sales', t.netSales, p.netSales, true],
-    ['Net taxable', t.netTaxable, p.netTaxable, true],
-    ['GST', t.netTax, p.netTax, true],
-    ['Cost of goods', t.costOfGoods, p.costOfGoods, true],
-    ['Gross profit', t.grossProfit, p.grossProfit, true],
-    ['Average bill', t.averageBill, p.averageBill, true],
+    ['Bills', t.bills, p.bills, false, true],
+    ['Gross sales', t.grossSales, p.grossSales, true, true],
+    ['Refunds', t.refunds, p.refunds, true, false],
+    ['Net sales', t.netSales, p.netSales, true, true],
+    ['Net taxable', t.netTaxable, p.netTaxable, true, true],
+    ['GST', t.netTax, p.netTax, true, null],
+    ['Cost of goods', t.costOfGoods, p.costOfGoods, true, false],
+    ['Gross profit', t.grossProfit, p.grossProfit, true, true],
+    ['Average bill', t.averageBill, p.averageBill, true, true],
   ].filter((r) => r[1] !== undefined);
   show(`<h1>Dashboard</h1>
 <p>${esc(d.period.from)} to ${esc(d.period.to)} (compared with ${esc(d.previous.from)} to ${esc(d.previous.to)})</p>
 ${filterForm('/dashboard', q, `From <input type="date" name="from" value="${esc(q.get('from'))}"> To <input type="date" name="to" value="${esc(q.get('to'))}">`)}
 <div class="bento">
 ${totalsRows
-  .map((r) => {
-    const size = r[0] === 'Net sales' ? ' hero' : r[0] === 'Gross profit' ? ' wide' : '';
-    return `<div class="stat${size}"><span class="label">${esc(r[0])}</span><strong>${r[3] ? rs(r[1]) : r[1]}</strong><small>Previous: ${r[3] ? rs(r[2]) : r[2]}</small></div>`;
+  .map(([label, now, before, money, upGood]) => {
+    const size = label === 'Net sales' ? ' hero' : label === 'Gross profit' ? ' wide' : '';
+    return `<div class="stat${size}"><span class="label">${esc(label)}</span><strong>${money ? rs(now) : now}</strong>${delta(now, before, upGood, money)}</div>`;
   })
   .join('')}
 ${
@@ -434,13 +666,20 @@ ${
   <div class="stat"><span class="label">Products</span><strong>${d.stock.products}</strong></div>
   <div class="stat warn"><span class="label">Low stock</span><strong>${d.stock.lowStock}</strong></div>
   <div class="stat bad"><span class="label">Out of stock</span><strong>${d.stock.outOfStock}</strong></div>
-<section class="tile wide"><h2>Needs restock</h2>
-${table(d.stock.needsRestock, [
-  ['Product', (r) => link('/products/' + r.id, r.name), true],
-  ['Stock', (r) => `${r.stock} ${r.unit}`],
-  ['Reorder level', (r) => r.reorderLevel],
-  ['On order', (r) => r.onOrder],
-])}</section>
+<section class="tile full chart-tile"><h2>Net sales by day</h2>
+${salesChart(d.daily)}
+${
+  d.daily.length
+    ? `<details class="table-view"><summary>Show as table</summary>${table(d.daily, [
+        ['Date', (r) => shortDay(r.date)],
+        ['Bills', (r) => r.bills],
+        ['Net sales', (r) => rs(r.netSales)],
+        ['Refunds', (r) => rs(r.refunds)],
+      ])}</details>`
+    : ''
+}</section>
+<section class="tile wide"><h2>Payments</h2>
+${paymentSplit(d.payments)}</section>
 <section class="tile wide"><h2>Top products</h2>
 ${table(d.topProducts, [
   ['Product', (r) => link('/products/' + r.product.id, r.product.name), true],
@@ -448,18 +687,12 @@ ${table(d.topProducts, [
   ['Sales', (r) => rs(r.sales)],
   ['Profit', (r) => rs(r.profit)],
 ])}</section>
-<section class="tile wide"><h2>Payments</h2>
-${table(d.payments, [
-  ['Method', (r) => r.method],
-  ['Bills', (r) => r.bills],
-  ['Amount', (r) => rs(r.amount)],
-])}</section>
-<section class="tile wide"><h2>By day</h2>
-${table(d.daily, [
-  ['Date', (r) => r.date],
-  ['Bills', (r) => r.bills],
-  ['Net sales', (r) => rs(r.netSales)],
-  ['Refunds', (r) => rs(r.refunds)],
+<section class="tile full"><h2>Needs restock</h2>
+${table(d.stock.needsRestock, [
+  ['Product', (r) => link('/products/' + r.id, r.name), true],
+  ['Stock', (r) => `${r.stock} ${r.unit}`],
+  ['Reorder level', (r) => r.reorderLevel],
+  ['On order', (r) => r.onOrder],
 ])}</section>
 </div>`);
   bindFilters('/dashboard');
@@ -554,7 +787,7 @@ ${pickerHtml('pos-add')}
         'Cart is empty.',
       ) +
       (calc && pos.lines.length
-        ? `<div class="bill-total"><span class="breakdown">Taxable ${rs(calc.totals.taxable)} | ${interState() ? `IGST ${rs(calc.totals.igst)}` : `CGST ${rs(calc.totals.cgst)} SGST ${rs(calc.totals.sgst)}`} | Round off ${rs(calc.totals.roundOff)}</span><span class="grand">Total <b>${rs(calc.totals.grandTotal)}</b></span></div>`
+        ? `<div class="bill-total"><span class="breakdown"><span>Taxable ${rs(calc.totals.taxable)}</span><span>GST ${rs(gst(calc.totals))}</span></span><span class="grand">Total <b>${rs(calc.totals.grandTotal)}</b></span></div>`
         : '');
     $$('[data-qty]').forEach((el) =>
       el.addEventListener('change', () => {
@@ -702,14 +935,11 @@ async function saleDetailPage([id]) {
         : 'Walk-in',
     ],
     ['Place of supply', s.placeOfSupply],
-    ['Inter-state', yesNo(s.interState)],
     ['Cashier', s.cashier?.name],
     ['Gross', rs(s.gross)],
     ['Discount', rs(s.discount)],
     ['Taxable', rs(s.taxable)],
-    ['CGST', rs(s.cgst)],
-    ['SGST', rs(s.sgst)],
-    ['IGST', rs(s.igst)],
+    ['GST', rs(gst(s))],
     ['Round off', rs(s.roundOff)],
     ['Grand total', rs(s.grandTotal)],
     ['Refunded', rs(s.refundedTotal)],
@@ -818,9 +1048,7 @@ ${fields([
   ['Refund method', r.refundMethod],
   ['Refund reference', r.refundReference],
   ['Taxable', rs(r.taxable)],
-  ['CGST', rs(r.cgst)],
-  ['SGST', rs(r.sgst)],
-  ['IGST', rs(r.igst)],
+  ['GST', rs(gst(r))],
   ['Round off', rs(r.roundOff)],
   ['Total refund', rs(r.totalRefund)],
   ['Processed by', r.processedBy?.name],
@@ -841,7 +1069,7 @@ ${table(r.items, [
 async function productsPage(_m, q) {
   const [res, cats] = await Promise.all([api(`/products?${q}`), api('/categories')]);
   show(`<h1>Products</h1>
-${can('products:write') ? `<p><a class="btn" href="#/products/new">+ New product</a></p>` : ''}
+${can('products:write') ? `<p><a class="btn" href="#/products/new">${icon('plus', 16)}New product</a></p>` : ''}
 ${filterForm(
   '/products',
   q,
@@ -1046,7 +1274,15 @@ ${table(res.data, [
     reload();
   });
   onClick('[data-del]', async (el) => {
-    if (!confirm('Delete this category?')) return;
+    const name = el.closest('tr')?.cells[0]?.textContent.trim();
+    const sure = await ask({
+      title: 'Delete this category?',
+      body: `${name ? `"${name}" will be removed. ` : ''}This can't be undone.`,
+      confirm: 'Delete category',
+      cancel: 'Keep it',
+      danger: true,
+    });
+    if (!sure) return;
     await api(`/categories/${el.dataset.del}`, { method: 'DELETE' });
     reload();
   });
@@ -1318,7 +1554,15 @@ ${
     goSay('/suppliers', 'Saved');
   });
   onClick('[data-del]', async (el) => {
-    if (!confirm('Delete this supplier?')) return;
+    const name = el.closest('tr')?.cells[0]?.textContent.trim();
+    const sure = await ask({
+      title: 'Delete this supplier?',
+      body: `${name ? `"${name}" will be removed. ` : ''}This can't be undone.`,
+      confirm: 'Delete supplier',
+      cancel: 'Keep it',
+      danger: true,
+    });
+    if (!sure) return;
     await api(`/suppliers/${el.dataset.del}`, { method: 'DELETE' });
     reload();
   });
@@ -1327,7 +1571,7 @@ ${
 async function purchasesPage(_m, q) {
   const [res, sups] = await Promise.all([api(`/purchase-orders?${q}`), api('/suppliers')]);
   show(`<h1>Purchase orders</h1>
-${can('purchases:manage') ? `<p><a class="btn" href="#/purchases/new">+ New purchase order</a></p>` : ''}
+${can('purchases:manage') ? `<p><a class="btn" href="#/purchases/new">${icon('plus', 16)}New purchase order</a></p>` : ''}
 ${filterForm(
   '/purchases',
   q,
@@ -1477,9 +1721,7 @@ async function purchaseDetailPage([id]) {
     ['Received', dt(o.receivedAt)],
     ['Cancelled', o.cancelledAt ? `${dt(o.cancelledAt)}: ${o.cancelReason ?? ''}` : ''],
     ['Taxable', rs(o.taxable)],
-    ['CGST', rs(o.cgst)],
-    ['SGST', rs(o.sgst)],
-    ['IGST', rs(o.igst)],
+    ['GST', rs(gst(o))],
     ['Total', rs(o.total)],
     ['Notes', o.notes],
     ['Created by', o.createdBy?.name],
@@ -1549,7 +1791,15 @@ ${
     say('Delivery recorded');
   });
   onSubmit('#cancel', async (fd) => {
-    if (!confirm('Sure?')) return;
+    const closing = o.status === 'partially_received';
+    const sure = await ask({
+      title: closing ? `Close order ${o.poNumber}?` : `Cancel order ${o.poNumber}?`,
+      body: "This can't be undone.",
+      confirm: closing ? 'Close order' : 'Cancel order',
+      cancel: 'Keep order',
+      danger: true,
+    });
+    if (!sure) return;
     await api(`/purchase-orders/${o.id}/cancel`, { method: 'POST', body: { reason: fd.reason } });
     reload();
   });
@@ -1669,13 +1919,22 @@ ${can('customers:write') ? `<h2>Edit</h2>${customerForm(c)}<p><button id="del" c
     say('Saved');
   });
   onClick('#del', async () => {
-    if (!confirm('Delete this customer?')) return;
+    const sure = await ask({
+      title: 'Delete this customer?',
+      body: `${c.name} will be removed. Only customers who have never been billed can be deleted.`,
+      confirm: 'Delete customer',
+      cancel: 'Keep customer',
+      danger: true,
+    });
+    if (!sure) return;
     await api(`/customers/${id}`, { method: 'DELETE' });
     go('/customers');
   });
 }
 
 // --- Reports ---------------------------------------------------------------
+
+const TAX_SPLIT = new Set(['cgst', 'sgst', 'igst']);
 
 function cell(value, type) {
   if (value === null || value === undefined) return '';
@@ -1725,7 +1984,9 @@ ${r.sections
 ${s.description ? `<p class="sub">${esc(s.description)}</p>` : ''}
 ${table(
   s.totals ? [...s.rows, s.totals] : s.rows,
-  s.columns.map((c) => [c.label, (row) => cell(row[c.key], c.type)]),
+  s.columns
+    .filter((c) => !TAX_SPLIT.has(c.key))
+    .map((c) => [c.key === 'tax' ? 'GST' : c.label, (row) => cell(row[c.key], c.type)]),
   s.empty ?? 'No rows.',
 )}</section>`,
   )
@@ -1966,13 +2227,26 @@ ${editable ? '<div class="actions"><button id="confirm" class="charge">Confirm: 
       await reload();
     });
   onClick('#confirm', async () => {
-    if (!confirm('Place one purchase order per supplier?')) return;
+    const sure = await ask({
+      title: 'Place purchase orders?',
+      body: 'One purchase order will be created for each supplier in this plan.',
+      confirm: 'Place orders',
+      cancel: 'Not yet',
+    });
+    if (!sure) return;
     await api(`/restock/plans/${id}/confirm`, { method: 'POST' });
     await reload();
     say('Purchase orders placed');
   });
   onClick('#cancel', async () => {
-    if (!confirm('Cancel this plan?')) return;
+    const sure = await ask({
+      title: 'Cancel this plan?',
+      body: 'The plan will be cancelled and no purchase orders will be placed.',
+      confirm: 'Cancel plan',
+      cancel: 'Keep plan',
+      danger: true,
+    });
+    if (!sure) return;
     await api(`/restock/plans/${id}/cancel`, { method: 'POST' });
     reload();
   });
@@ -2138,37 +2412,90 @@ async function logout() {
 // Navigation and router
 
 const NAV = [
-  ['/dashboard', 'Dashboard', 'reports:read'],
-  ['/pos', 'POS', 'sales:create'],
-  ['/sales', 'Sales', 'sales:read'],
-  ['/returns', 'Returns', 'sales:read'],
-  ['/products', 'Products', 'products:read'],
-  ['/categories', 'Categories', 'products:read'],
-  ['/inventory', 'Inventory', 'inventory:read'],
-  ['/suppliers', 'Suppliers', 'purchases:read'],
-  ['/purchases', 'Purchase orders', 'purchases:read'],
-  ['/customers', 'Customers', 'customers:read'],
-  ['/reports/sales', 'Reports', 'reports:read'],
-  ['/restock', 'Restock', 'forecast:read'],
-  ['/assistant', 'Assistant', 'assistant:use'],
-  ['/users', 'Users', 'users:manage'],
-  ['/account', 'Account', null],
+  [
+    'Overview',
+    [
+      ['/dashboard', 'Dashboard', 'reports:read', 'dashboard'],
+      ['/assistant', 'Assistant', 'assistant:use', 'assistant'],
+    ],
+  ],
+  [
+    'Sell',
+    [
+      ['/pos', 'Point of sale', 'sales:create', 'pos'],
+      ['/sales', 'Sales', 'sales:read', 'sales'],
+      ['/returns', 'Returns', 'sales:read', 'returns'],
+    ],
+  ],
+  [
+    'Stock',
+    [
+      ['/products', 'Products', 'products:read', 'products'],
+      ['/categories', 'Categories', 'products:read', 'categories'],
+      ['/inventory', 'Inventory', 'inventory:read', 'inventory'],
+      ['/restock', 'Restock', 'forecast:read', 'restock'],
+    ],
+  ],
+  [
+    'Buy',
+    [
+      ['/suppliers', 'Suppliers', 'purchases:read', 'suppliers'],
+      ['/purchases', 'Purchase orders', 'purchases:read', 'purchases'],
+    ],
+  ],
+  [
+    'People',
+    [
+      ['/customers', 'Customers', 'customers:read', 'customers'],
+      ['/users', 'Users', 'users:manage', 'users'],
+    ],
+  ],
+  ['Insights', [['/reports/sales', 'Reports', 'reports:read', 'reports']]],
 ];
+
+/** Pages reached from another section's page highlight that section. */
+const NAV_ALIASES = {
+  '/movements': '/inventory',
+  '/adjust': '/inventory',
+  '/forecast': '/restock',
+};
 
 function renderNav() {
   const here = location.hash.slice(1).split('?')[0];
-  const isHere = (path) => {
-    const top = '/' + path.split('/')[1];
-    return here === path || here === top || here.startsWith(top + '/');
-  };
-  $('#nav').innerHTML = `<p>${NAV.filter(([, , p]) => !p || can(p))
-    .map(
-      ([path, label]) =>
-        `<a href="#${esc(path)}"${isHere(path) ? ' class="current"' : ''}>${esc(label)}</a>`,
-    )
-    .join(
-      '',
-    )}<a href="#/logout" class="signout">Sign out</a></p><p>Signed in as ${esc(user.name)} (${esc(user.role)})</p><hr>`;
+  const top = '/' + here.split('/')[1];
+  const section = NAV_ALIASES[top] ?? top;
+  const isHere = (path) => section === '/' + path.split('/')[1];
+  const initials = user.name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  const groups = NAV.map(([title, items]) => [title, items.filter(([, , p]) => !p || can(p))])
+    .filter(([, items]) => items.length)
+    .map(([title, items]) => {
+      const id = 'nav-' + title.toLowerCase();
+      const closed = isGroupClosed(title);
+      const links = items
+        .map(
+          ([path, label, , ic]) =>
+            `<a class="nav-link${isHere(path) ? ' current' : ''}" href="#${esc(path)}" data-label="${esc(label)}"${isHere(path) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(label)}</span></a>`,
+        )
+        .join('');
+      return `<div class="nav-group${closed ? ' closed' : ''}" data-group="${esc(title)}">
+<button type="button" class="nav-group-head" data-group-toggle aria-expanded="${!closed}" aria-controls="${id}"><span>${esc(title)}</span>${icon('chevron', 14)}</button>
+<div class="nav-group-body" id="${id}"><div class="nav-group-inner">${links}</div></div>
+</div>`;
+    })
+    .join('');
+  const nav = $('#nav');
+  nav.innerHTML = `<div class="nav-head"><a class="brand" href="#/"><span class="brand-mark">${icon('logo', 18)}</span><span class="brand-name">StockSmart</span></a>${collapseButton()}</div>
+<nav class="nav-scroll" aria-label="Main"><div class="nav-track"><span class="nav-indicator" aria-hidden="true"></span>${groups}</div></nav>
+<div class="nav-foot">
+  <a class="user-card${section === '/account' ? ' current' : ''}" href="#/account" data-label="Your account"><span class="avatar">${esc(initials)}</span><span class="user-meta"><strong>${esc(user.name)}</strong><small>${esc(user.role)}</small></span></a>
+  <div class="nav-actions">${themeToggle()}<a href="#/logout" class="signout" data-label="Sign out">${icon('logout', 16)}<span>Sign out</span></a></div>
+</div>`;
+  placeNavIndicator(nav);
 }
 
 const ID = '([a-f0-9]{24})';
@@ -2212,6 +2539,10 @@ async function route() {
   const q = new URLSearchParams(search);
   say(flash ?? '');
   flash = null;
+  closeNav();
+  const isPublic = path === '/login' || path === '/welcome';
+  document.body.classList.toggle('is-public', isPublic);
+  if (isPublic) resetEnter();
   if (path === '/login') return loginPage();
   if (path === '/welcome') return welcomePage();
   if (!user) {
@@ -2228,7 +2559,7 @@ async function route() {
   const [m, page, perm] = match;
   if (perm && !can(perm))
     return show('<h1>Not allowed</h1><p>Your role cannot open this page.</p>');
-  show('Loading...');
+  main.innerHTML = skeleton();
   try {
     await page(m.slice(1), q);
   } catch (err) {
@@ -2239,28 +2570,6 @@ async function route() {
   }
 }
 
+initEffects();
 window.addEventListener('hashchange', route);
 route();
-
-// 3D tilt: stat cards, alert box and the login card lean toward the mouse.
-if (
-  !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-  matchMedia('(hover: hover)').matches
-) {
-  const TILT = '.stat, .alert-box, .auth-shell';
-  document.addEventListener('pointermove', (e) => {
-    const el = e.target.closest?.(TILT);
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty('--ry', `${(x * 10).toFixed(1)}deg`);
-    el.style.setProperty('--rx', `${(-y * 10).toFixed(1)}deg`);
-  });
-  document.addEventListener('pointerout', (e) => {
-    const el = e.target.closest?.(TILT);
-    if (!el) return;
-    el.style.removeProperty('--rx');
-    el.style.removeProperty('--ry');
-  });
-}

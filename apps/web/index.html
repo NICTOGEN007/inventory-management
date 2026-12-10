@@ -1,21 +1,55 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
     <title>StockSmart</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%236c63ff'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%230f3d3b'/><text x='50' y='69' font-size='58' text-anchor='middle' fill='%23f0a93a' font-family='sans-serif' font-weight='bold'>S</text></svg>"
     />
-    <link rel="stylesheet" href="/src/style.css" />
-    <link rel="stylesheet" href="/src/clay.css" />
-    <link rel="stylesheet" href="/src/clayblack.css" />
+    <script>
+      // Pick the theme and sidebar width before first paint so nothing jumps.
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem('theme');
+        } catch (e) {}
+        if (t !== 'light' && t !== 'dark')
+          t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        try {
+          if (localStorage.getItem('navRail') === 'true')
+            document.documentElement.classList.add('nav-rail');
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/src/ui/index.css" />
   </head>
   <body>
-    <div id="nav"></div>
-    <p id="msg"></p>
-    <div id="main">Loading...</div>
+    <div id="bg" aria-hidden="true">
+      <div class="pool p1"></div>
+      <div class="pool p2"></div>
+      <div class="pool p3"></div>
+      <div class="rules-wrap"><div class="rules"></div></div>
+      <div class="margin"></div>
+      <div class="glow"></div>
+      <div class="noise"></div>
+    </div>
+    <header class="mobile-bar"></header>
+    <div class="app">
+      <aside id="nav"></aside>
+      <main id="main"></main>
+    </div>
+    <div class="scrim" data-nav-close></div>
+    <p id="msg" role="status" aria-live="polite"></p>
     <script type="module" src="/src/app.js"></script>
   </body>
 </html>
